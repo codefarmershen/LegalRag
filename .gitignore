@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+venv/
+legal_rag_faiss_index/
+.env
+*.pdf
+*.png
+*.md
+*.docx
+*.jpg

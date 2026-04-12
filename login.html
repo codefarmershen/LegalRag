@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>登录 - 智能法律助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#343541] flex items-center justify-center h-screen">
+    <div class="bg-[#40414F] p-8 rounded-xl shadow-2xl w-96 border border-gray-600">
+        <div class="text-center mb-8">
+            <div class="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-scale-balanced text-white text-2xl"></i>
+            </div>
+            <h1 class="text-white text-2xl font-bold">欢迎回来</h1>
+            <p class="text-gray-400 text-sm mt-2">使用手机号验证码快速登录</p>
+        </div>
+
+        <div class="space-y-4">
+            <input type="text" id="phone" placeholder="手机号" class="w-full bg-[#343541] border border-gray-600 rounded-md p-3 text-white focus:outline-none focus:border-blue-500">
+            <div class="flex gap-2">
+                <input type="text" id="code" placeholder="验证码 (测试用: 123456)" class="flex-1 bg-[#343541] border border-gray-600 rounded-md p-3 text-white focus:outline-none">
+            </div>
+            <button onclick="handleLogin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-md transition duration-200 mt-4">登录 / 注册</button>
+        </div>
+    </div>
+
+    <script>
+        async function handleLogin() {
+            const phone = document.getElementById('phone').value;
+            const code = document.getElementById('code').value;
+
+            const res = await fetch('http://127.0.0.1:5000/api/v1/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ phone, code })
+            });
+            const json = await res.json();
+
+            if (json.code === 200) {
+                localStorage.setItem('legal_rag_token', json.data.token);
+                localStorage.setItem('user_phone', json.data.phone);
+                window.location.href = 'index.html'; // 登录成功跳转
+            } else {
+                alert(json.message);
+            }
+        }
+    </script>
+</body>
+</html>
