@@ -42,7 +42,7 @@ class User(BaseModel):
     __tablename__ = 'users'
 
     username = Column(String(50), unique=True, nullable=False)
-    password_hash = Column(String(128), nullable=False)
+    password_hash = Column(String(255), nullable=False)
     is_active = Column(db.Boolean, default=True)
 
     # 关系映射
@@ -76,7 +76,7 @@ class Chunk(BaseModel):
 
     # 溯源信息
     page_no = Column(Integer, nullable=True)  # 页码 (用于PDF溯源)
-    article_code = Column(String(100), nullable=True)  # 条款号 (如“《劳动法》第四十六条”)
+    article_code = Column(String(100), nullable=True)  # 条款号 (如"《劳动法》第四十六条")
 
     # 额外元数据，便于在 PostgresQL 中进行标量预过滤
     meta_info = Column(JSONB, default=dict)
@@ -85,10 +85,12 @@ class Conversation(BaseModel):
     """多轮会话表"""
     __tablename__ = 'conversations'
 
-    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=False)  # 关联用户
-    topic = Column(String(255), nullable=True)  # 会话标题 (可由大模型自动生成)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=False)
+    topic = Column(String(255), nullable=True)
 
-    # 关系映射：按创建时间排序，方便获取对话历史
+    # 记录该会话属于哪个功能模块 (默认为 'chat')
+    module = Column(String(50), default='chat', nullable=False)
+
     messages = relationship('Message', backref='conversation', order_by='Message.created_at.asc()',
                             cascade='all, delete-orphan')
 
@@ -100,7 +102,7 @@ class Message(BaseModel):
     role = Column(Enum(MessageRole), nullable=False)  # user 或 assistant
     content = Column(Text, nullable=False)  # 消息内容
 
-    # 存储引用的 Chunk ID 列表及摘要，用于前端“点击跳转”和高亮显示
+    # 存储引用的 Chunk ID 列表及摘要，用于前端"点击跳转"和高亮显示
     # 使用 JSONB 可以灵活存储一个对象数组，例如:
     # [{"chunk_id": "...", "source_doc": "...", "article_code": "..."}]
     citations = Column(JSONB, default=list)  # JSON 格式存储引用的 Chunk ID 列表

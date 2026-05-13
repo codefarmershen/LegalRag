@@ -6,596 +6,923 @@
     <title>智能法律咨询平台</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <style>
-        /* 优雅的自定义滚动条，替代原来暴力的隐藏滚动条 */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background-color: #4b5563; border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover { background-color: #6b7280; }
+        ::-webkit-scrollbar-thumb { background-color: #d1d5db; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background-color: #9ca3af; }
 
-        /* Markdown 排版美化 */
-        .markdown-body p { margin-bottom: 0.75em; }
-        .markdown-body strong { font-weight: 600; color: #e5e7eb; }
-        .markdown-body ul { list-style-type: disc; margin-left: 1.5rem; margin-bottom: 0.75em; }
-        .markdown-body ol { list-style-type: decimal; margin-left: 1.5rem; margin-bottom: 0.75em; }
-        /* 侧边栏高亮样式 */
-        .history-active { background-color: #374151; }
+        .markdown-body p { margin-bottom: 0.75em; color: #374151; line-height: 1.7; }
+        .markdown-body strong { font-weight: 600; color: #111827; }
+        .markdown-body ul { list-style-type: disc; margin-left: 1.5rem; margin-bottom: 0.75em; color: #374151; }
+        .markdown-body ol { list-style-type: decimal; margin-left: 1.5rem; margin-bottom: 0.75em; color: #374151; }
+        .markdown-body h1, .markdown-body h2 { text-align: center; margin-top: 1em; margin-bottom: 1em; color:#111827; }
+
+        .bg-primary { background-color: #5A67FF; }
+        .text-primary { color: #5A67FF; }
+        .border-primary { border-color: #5A67FF; }
+        .hover-primary:hover { background-color: #4B56E6; }
+        input[type="file"] { display: none; }
     </style>
 </head>
-<body class="bg-[#343541] h-screen flex overflow-hidden text-gray-100 font-sans">
+<body class="bg-[#F3F5F9] h-screen flex overflow-hidden font-sans text-gray-800">
 
-    <div id="mobileBackdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 z-20 hidden md:hidden transition-opacity"></div>
-
-    <div id="sidebar" class="fixed inset-y-0 left-0 z-30 w-64 bg-[#202123] flex-col justify-between border-r border-gray-700 h-full transform -translate-x-full transition-transform duration-300 md:relative md:translate-x-0 md:flex flex">
-        <div class="p-4 flex flex-col h-full overflow-hidden">
-            <button onclick="startNewSession()" class="flex items-center gap-3 w-full p-3 rounded-md border border-gray-600 hover:bg-gray-700 transition-colors duration-200 shrink-0">
-                <i class="fa-solid fa-plus"></i>
-                <span class="font-medium">发起新对话</span>
-            </button>
-
-            <div class="mt-6 flex-1 overflow-y-auto pb-4">
-                <h3 class="text-xs text-gray-400 font-semibold mb-3 px-2 uppercase tracking-wider">对话历史</h3>
-                <div id="historyList" class="space-y-1">
-                    </div>
+    <div id="reportDrawer" class="fixed top-0 right-0 w-full md:w-[450px] lg:w-[500px] h-full bg-[#F3F5F9] border-l border-gray-200 shadow-[-10px_0_30px_rgba(0,0,0,0.05)] transform translate-x-full transition-transform duration-300 z-40 flex flex-col">
+        <div class="h-14 border-b border-gray-200 flex items-center justify-between px-4 bg-white shrink-0 shadow-sm z-10">
+            <div class="font-bold text-gray-800 text-sm truncate flex-1 flex items-center gap-2">
+                <i class="fa-solid fa-file-lines text-primary"></i>
+                <span id="reportDrawerTitle">内容预览</span>
             </div>
-
-            <div class="mt-2 pt-4 border-t border-gray-700 shrink-0">
-                <h3 class="text-xs text-gray-400 font-semibold mb-3 px-2 uppercase tracking-wider">知识库 (RAG)</h3>
-                <div class="mb-2">
-                    <input type="file" id="fileInput" class="hidden" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.txt">
-                    <button onclick="document.getElementById('fileInput').click()" class="flex items-center gap-3 w-full p-3 rounded-md hover:bg-gray-700 transition-colors duration-200 text-sm">
-                        <i class="fa-solid fa-cloud-arrow-up text-blue-400"></i>
-                        <span>上传法律文档</span>
-                    </button>
+            <div class="flex items-center gap-4 text-xs text-gray-600">
+                <button class="hover:text-primary flex items-center gap-1 transition-colors" onclick="copyReport()"><i class="fa-regular fa-copy"></i> 复制</button>
+                <div class="relative group">
+                    <button class="hover:text-primary flex items-center gap-1 py-4 transition-colors"><i class="fa-solid fa-download"></i> 下载</button>
+                    <div class="absolute right-0 top-[45px] w-32 bg-white border border-gray-100 rounded-lg shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 overflow-hidden">
+                        <button onclick="exportReportWord()" class="w-full text-left px-4 py-2.5 hover:bg-gray-50 flex items-center gap-2 text-gray-700 transition-colors"><i class="fa-solid fa-file-word text-blue-600 text-base"></i> 导出Word</button>
+                        <button onclick="exportReportPDF()" class="w-full text-left px-4 py-2.5 hover:bg-gray-50 flex items-center gap-2 text-gray-700 transition-colors border-t border-gray-50"><i class="fa-solid fa-file-pdf text-red-500 text-base"></i> 导出PDF</button>
+                    </div>
                 </div>
-                <div id="uploadStatus" class="text-xs text-green-400 px-2 hidden mb-2">
-                    文档上传成功，后台处理中...
-                </div>
-                <button onclick="openAdminModal()" class="flex items-center gap-3 w-full p-3 rounded-md hover:bg-gray-700 transition-colors duration-200 text-sm mt-2">
-                    <i class="fa-solid fa-server text-purple-400"></i>
-                    <span>管理控制台</span>
-                </button>
+                <div class="w-px h-4 bg-gray-300 mx-1"></div>
+                <button onclick="closeReportDrawer()" class="text-gray-400 hover:text-red-500 transition-colors p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
         </div>
-
-        <div class="p-4 border-t border-gray-700 shrink-0 bg-[#202123]">
-            <div class="flex items-center justify-between w-full p-2 rounded-md hover:bg-gray-700 transition-colors duration-200">
-                <div class="flex items-center gap-3 overflow-hidden">
-                    <div class="w-8 h-8 rounded-full bg-indigo-500 flex items-center justify-center text-white font-bold shrink-0">
-                        <i class="fa-solid fa-user"></i>
-                    </div>
-                    <span id="userPhoneDisplay" class="text-sm truncate text-gray-300">用户</span>
-                </div>
-                <button onclick="logout()" class="text-gray-400 hover:text-red-400 shrink-0" title="退出登录">
-                    <i class="fa-solid fa-right-from-bracket"></i>
-                </button>
+        <div class="flex-1 overflow-y-auto p-4 md:p-6">
+            <div id="reportPrintArea" class="bg-white p-6 md:p-8 rounded-xl shadow-[0_2px_15px_rgba(0,0,0,0.04)] border border-gray-100 min-h-full">
+                <div id="reportContent" class="markdown-body text-[15px] leading-relaxed text-gray-800"></div>
+                <div class="mt-12 pt-4 border-t border-gray-100 text-[10px] text-gray-400 text-center">系统生成内容仅供参考，正式签署前请由专业律师审查。</div>
             </div>
         </div>
     </div>
 
-    <div class="flex-1 flex flex-col bg-[#343541] relative h-full">
-        <div class="h-14 border-b border-gray-700 flex items-center justify-between px-4 md:hidden shrink-0 bg-[#343541] z-10 shadow-sm">
-            <button onclick="toggleSidebar()" class="text-gray-300 hover:text-white p-2">
-                <i class="fa-solid fa-bars text-lg"></i>
-            </button>
-            <span class="font-semibold text-gray-200 truncate flex-1 text-center px-4" id="mobileTopicDisplay">新法律咨询</span>
-            <button onclick="startNewSession()" class="text-gray-300 hover:text-white p-2">
-                <i class="fa-solid fa-plus text-lg"></i>
-            </button>
-        </div>
-        <div class="h-14 border-b border-gray-700 hidden md:flex items-center justify-between px-6 shrink-0 bg-[#343541] z-10">
-            <span class="font-semibold text-gray-200" id="currentTopicDisplay">新法律咨询</span>
-            <button onclick="exportChat()" class="flex items-center gap-2 text-sm text-gray-400 hover:text-gray-100 transition-colors">
-                <i class="fa-solid fa-download"></i> 导出咨询报告
-            </button>
-        </div>
+    <div id="mobileBackdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/40 z-30 hidden md:hidden transition-opacity"></div>
 
-        <div id="chatContainer" class="flex-1 overflow-y-auto pb-36 pt-4">
-            <div id="welcomeMessage" class="flex flex-col items-center justify-center h-full text-center px-4">
-                <div class="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center mb-6 shadow-lg shadow-blue-900/50">
-                    <i class="fa-solid fa-scale-balanced text-3xl text-white"></i>
+    <div class="hidden md:flex flex-col w-[76px] bg-white border-r border-gray-100 items-center py-4 shadow-[2px_0_8px_rgba(0,0,0,0.02)] z-20 justify-between h-full shrink-0">
+        <div class="flex flex-col items-center w-full gap-6">
+            <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white shadow-md mb-2 cursor-pointer">
+                <i class="fa-solid fa-scale-balanced text-xl"></i>
+            </div>
+            <div class="flex flex-col gap-4 w-full px-2">
+                <div id="nav-chat" onclick="switchModule('chat')" class="nav-item flex flex-col items-center gap-1 cursor-pointer text-primary transition-colors">
+                    <div class="nav-icon w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center text-lg"><i class="fa-solid fa-message"></i></div>
+                    <span class="text-[10px] font-medium">AI对话</span>
                 </div>
-                <h1 class="text-2xl font-bold mb-2 text-gray-100">欢迎使用智能法律咨询平台</h1>
-                <p class="text-gray-400 max-w-md">我是基于 RAG 架构的大模型法律助手。</p>
+                <div id="nav-research" onclick="switchModule('research')" class="nav-item flex flex-col items-center gap-1 cursor-pointer text-gray-500 hover:text-gray-800 transition-colors">
+                    <div class="nav-icon w-10 h-10 rounded-lg hover:bg-gray-50 flex items-center justify-center text-lg"><i class="fa-solid fa-book-open"></i></div>
+                    <span class="text-[10px]">法律研究</span>
+                </div>
+                <div id="nav-contract" onclick="switchModule('contract')" class="nav-item flex flex-col items-center gap-1 cursor-pointer text-gray-500 hover:text-gray-800 transition-colors relative">
+                    <div class="nav-icon w-10 h-10 rounded-lg hover:bg-gray-50 flex items-center justify-center text-lg"><i class="fa-solid fa-file-contract"></i></div>
+                    <span class="text-[10px]">合同生成</span>
+                </div>
             </div>
         </div>
-
-        <div class="absolute bottom-0 w-full bg-gradient-to-t from-[#343541] via-[#343541] to-transparent pt-10 pb-6 px-4 md:px-0">
-            <div class="max-w-3xl mx-auto relative">
-                <div class="relative flex items-center w-full bg-[#40414F] rounded-xl border border-gray-600 shadow-xl overflow-hidden focus-within:border-gray-500 focus-within:ring-1 focus-within:ring-gray-500 transition-all">
-                    <textarea id="questionInput" rows="1" placeholder="在此输入您的法律问题，例如：劳动合同到期不续签怎么赔偿？"
-                        class="w-full bg-transparent text-gray-100 pl-4 pr-12 py-4 focus:outline-none resize-none max-h-48"
-                        onkeydown="handleEnter(event)"></textarea>
-                    <button id="sendBtn" onclick="sendQuestion()" class="absolute right-3 bottom-3 p-2 rounded-md text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center justify-center w-8 h-8">
-                        <i class="fa-solid fa-paper-plane text-sm"></i>
-                    </button>
+        <div class="flex flex-col gap-4 w-full px-2">
+            <div onclick="openAdminModal()" class="flex flex-col items-center gap-1 cursor-pointer text-gray-500 hover:text-primary transition-colors group">
+                <div class="w-10 h-10 rounded-lg hover:bg-blue-50 flex items-center justify-center text-lg group-hover:text-primary">
+                    <i class="fa-solid fa-folder-open"></i>
                 </div>
-                <div class="text-center text-xs text-gray-500 mt-3">
-                    AI 生成的法律建议仅供参考，具体案件请咨询专业律师。
+                <span class="text-[10px]">我的文档</span>
+            </div>
+
+            <div class="flex flex-col items-center gap-1 cursor-pointer text-gray-500 hover:text-red-500 transition-colors group" onclick="logout()">
+                <div class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-sm"><i class="fa-solid fa-right-from-bracket"></i></div>
+                <span class="text-[10px]" id="userPhoneDisplay">退出</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="sidebar" class="fixed md:relative inset-y-0 left-0 z-40 w-64 bg-white/80 backdrop-blur-md md:bg-[#F9FAFC] border-r border-gray-200 flex flex-col transform -translate-x-full transition-transform duration-300 md:translate-x-0 shrink-0 h-full">
+        <div class="p-4 border-b border-gray-100">
+            <button onclick="startNewSession()" class="w-full bg-primary hover-primary text-white rounded-lg py-3 px-4 flex justify-center items-center gap-2 font-medium transition-colors shadow-sm">
+                <i class="fa-solid fa-plus text-sm"></i> 新建对话
+            </button>
+        </div>
+        <div class="px-4 pt-3">
+            <div class="relative flex items-center w-full bg-gray-100 rounded-full overflow-hidden text-sm">
+                <i class="fa-solid fa-search absolute left-3 text-gray-400"></i>
+                <input type="text" placeholder="搜索对话..." class="w-full bg-transparent pl-9 pr-4 py-2 focus:outline-none text-gray-600">
+            </div>
+            <div class="flex items-center text-xs text-gray-400 mt-4 mb-2 px-1">
+                <span class="flex-1 border-t border-gray-200 mr-2"></span><span>历史记录</span><span class="flex-1 border-t border-gray-200 ml-2"></span>
+            </div>
+        </div>
+        <div class="flex-1 overflow-y-auto px-2 pb-4">
+            <div id="historyList" class="space-y-1"></div>
+        </div>
+    </div>
+
+    <div class="flex-1 flex flex-col relative h-full bg-[#F3F5F9]">
+        <div class="h-14 bg-white border-b border-gray-200 flex items-center justify-between px-4 md:hidden shrink-0 shadow-sm z-10">
+            <button onclick="toggleSidebar()" class="text-gray-600 hover:text-primary p-2"><i class="fa-solid fa-bars text-lg"></i></button>
+            <span class="font-medium text-gray-800 truncate flex-1 text-center px-4" id="mobileTopicDisplay">AI对话</span>
+            <button onclick="startNewSession()" class="text-gray-600 hover:text-primary p-2"><i class="fa-solid fa-plus text-lg"></i></button>
+        </div>
+
+        <div id="chatContainer" class="flex-1 overflow-y-auto relative flex flex-col items-center w-full">
+
+            <div id="welcomeMessage_chat" class="welcome-screen flex flex-col items-center justify-center w-full max-w-4xl px-4 flex-1 h-full pt-10 pb-48">
+                <div class="flex flex-col items-center mb-10 animate-fade-in-up">
+                    <div class="w-20 h-20 bg-gradient-to-b from-blue-100 to-indigo-50 rounded-full flex items-center justify-center mb-4 shadow-[0_4px_20px_rgba(90,103,255,0.15)] border border-blue-100">
+                        <i class="fa-solid fa-robot text-4xl text-primary"></i>
+                    </div>
+                    <h1 class="text-2xl font-bold text-gray-800 tracking-wide mb-2">AI 对话</h1>
+                    <p class="text-sm text-gray-500">法律难题，就找小理，赋能高效实务</p>
+                </div>
+                <div class="w-full bg-white rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.04)] border border-gray-100 flex flex-col overflow-hidden focus-within:ring-2 focus-within:ring-blue-100 transition-all mb-8">
+                    <textarea id="welcomeQuestionInput" rows="3" placeholder="请输入您的问题..." class="w-full bg-transparent text-gray-700 p-5 focus:outline-none resize-none min-h-[120px] text-base" oninput="updateSendBtn(this)" onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); executeSend(this); }"></textarea>
+                    <div class="flex justify-between items-center px-4 py-3 bg-gray-50/50 border-t border-gray-50">
+                        <div class="flex items-center gap-2">
+                            <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.txt">
+                            <button onclick="document.getElementById('fileInput').click()" class="text-gray-500 hover:text-primary p-2 rounded-lg hover:bg-white border border-transparent transition-all shadow-sm"><i class="fa-solid fa-paperclip"></i></button>
+                            <button onclick="toggleDeepThink()" class="deep-think-btn text-gray-600 text-xs font-medium px-3 py-1.5 rounded-lg bg-white border border-gray-200 hover:text-primary transition-all shadow-sm flex items-center gap-1.5"><i class="fa-solid fa-atom"></i> 深度思考</button>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div id="uploadStatusWelcome" class="text-xs text-primary hidden items-center gap-1 bg-blue-50 px-2 py-1 rounded"></div>
+                            <button id="welcomeSendBtn" onclick="executeSend(document.getElementById('welcomeQuestionInput'))" class="w-9 h-9 rounded-full bg-gray-100 text-gray-400 hover:bg-primary hover:text-white flex items-center justify-center transition-colors shadow-sm"><i class="fa-solid fa-paper-plane text-sm"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="welcomeMessage_research" class="welcome-screen hidden flex-col items-center justify-center w-full max-w-4xl px-4 flex-1 h-full pt-4 pb-32">
+                <div class="flex flex-col items-center mb-8 animate-fade-in-up">
+                    <div class="w-16 h-16 bg-gradient-to-br from-blue-100 to-indigo-50 rounded-full flex items-center justify-center mb-3 border border-blue-100"><i class="fa-solid fa-robot text-3xl text-primary"></i></div>
+                    <div class="flex items-center gap-2 mb-2"><h1 class="text-2xl font-bold text-gray-800">法律研究</h1></div>
+                    <p class="text-xs text-gray-500">深入探索法律问题，小理AI助您精研法律专业</p>
+                </div>
+                <div class="w-full bg-white rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.04)] border border-gray-100 flex flex-col mb-4 overflow-hidden">
+                    <textarea id="researchQuestionInput" rows="3" placeholder="请输入您要研究的问题..." class="w-full bg-transparent p-5 focus:outline-none resize-none text-sm" oninput="updateSendBtn(this)" onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); executeSend(this); }"></textarea>
+                    <div class="flex justify-end items-center px-4 py-3 border-t border-gray-50">
+                        <button id="researchSendBtn" onclick="executeSend(document.getElementById('researchQuestionInput'))" class="px-5 py-1.5 rounded-lg bg-gray-100 text-gray-400 hover:bg-primary hover:text-white font-medium transition-colors text-sm">发送</button>
+                    </div>
+                </div>
+                <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div onclick="fillResearchExample(this)" class="group cursor-pointer bg-white rounded-xl border border-gray-100 shadow-sm p-4 hover:border-primary hover:shadow-md transition-all" data-text="我公司与合作方签订了一份技术服务合同，对方未按约定时间交付成果且质量不达标，请分析我方可以主张的违约责任及法律依据。">
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center shrink-0 mt-0.5"><i class="fa-solid fa-briefcase text-primary text-sm"></i></div>
+                            <div><p class="text-sm font-medium text-gray-700 group-hover:text-primary transition-colors line-clamp-1">合同违约责任分析</p><p class="text-xs text-gray-400 mt-1 line-clamp-2">技术服务合同未按时交付且质量不达标，分析违约责任及法律依据</p></div>
+                        </div>
+                    </div>
+                    <div onclick="fillResearchExample(this)" class="group cursor-pointer bg-white rounded-xl border border-gray-100 shadow-sm p-4 hover:border-primary hover:shadow-md transition-all" data-text="员工在工作期间受伤，公司未缴纳工伤保险，员工应该如何维权？请从工伤认定、赔偿标准、维权途径等方面进行深度分析。">
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0 mt-0.5"><i class="fa-solid fa-user-shield text-emerald-600 text-sm"></i></div>
+                            <div><p class="text-sm font-medium text-gray-700 group-hover:text-primary transition-colors line-clamp-1">工伤维权法律分析</p><p class="text-xs text-gray-400 mt-1 line-clamp-2">公司未缴工伤保险，员工工伤后如何维权及赔偿标准</p></div>
+                        </div>
+                    </div>
+                    <div onclick="fillResearchExample(this)" class="group cursor-pointer bg-white rounded-xl border border-gray-100 shadow-sm p-4 hover:border-primary hover:shadow-md transition-all" data-text="房东在租赁期内单方面要求涨租并威胁解约，租客的合法权益如何保障？请结合民法典相关条款进行详细分析。">
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center shrink-0 mt-0.5"><i class="fa-solid fa-house text-amber-600 text-sm"></i></div>
+                            <div><p class="text-sm font-medium text-gray-700 group-hover:text-primary transition-colors line-clamp-1">租赁纠纷权益保障</p><p class="text-xs text-gray-400 mt-1 line-clamp-2">房东租赁期内单方涨租解约，结合民法典分析租客权益</p></div>
+                        </div>
+                    </div>
+                    <div onclick="fillResearchExample(this)" class="group cursor-pointer bg-white rounded-xl border border-gray-100 shadow-sm p-4 hover:border-primary hover:shadow-md transition-all" data-text="网购商品存在质量问题，商家拒绝退货退款，消费者可以通过哪些法律途径维护自身权益？请从消费者权益保护法角度深度分析。">
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-purple-50 flex items-center justify-center shrink-0 mt-0.5"><i class="fa-solid fa-cart-shopping text-purple-600 text-sm"></i></div>
+                            <div><p class="text-sm font-medium text-gray-700 group-hover:text-primary transition-colors line-clamp-1">消费者网购维权</p><p class="text-xs text-gray-400 mt-1 line-clamp-2">网购商品质量有问题商家拒退款，从消保法角度分析维权途径</p></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="welcomeMessage_contract" class="welcome-screen hidden flex-col items-center justify-start w-full max-w-4xl px-4 flex-1 h-full pt-8 pb-32">
+
+                <div class="flex flex-col items-center mb-6 animate-fade-in-up mt-4">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fa-solid fa-file-contract text-2xl text-primary mb-1"></i>
+                        <h1 class="text-2xl font-bold text-gray-800 tracking-wide">合同生成</h1>
+                    </div>
+                    <p class="text-xs text-gray-500">高效、精准，生成专业合同</p>
+                </div>
+
+                <div class="w-full bg-white rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.03)] border border-gray-100 p-6 flex flex-col gap-6">
+                    <div>
+                        <div class="flex justify-between items-center mb-3">
+                            <label class="text-sm font-bold text-gray-700">合同基本信息描述</label>
+                        </div>
+                        <div class="border border-blue-200 rounded-xl bg-[#F8FAFF] p-4 focus-within:ring-2 focus-within:ring-blue-100 transition-all">
+                            <textarea id="contractPromptInput" rows="5" class="w-full bg-transparent text-sm text-gray-700 focus:outline-none resize-none leading-relaxed" placeholder="请输入合同起草需求..." oninput="updateContractBtn()"></textarea>
+
+                            <div class="flex items-center justify-between mt-3 pt-3 border-t border-blue-100/50">
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="contractDefaultToggle" class="sr-only peer" checked onchange="toggleContractPrompt()">
+                                    <div class="w-8 h-4 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary"></div>
+                                    <span id="contractToggleLabel" class="ml-2 text-xs font-medium px-2 py-0.5 rounded bg-primary text-white transition-colors">默认指令词</span>
+                                </label>
+
+                                <div class="flex items-center gap-3">
+                                    <input type="file" id="contractTemplateInput" class="hidden" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" onchange="handleTemplateUpload(event)">                                    <span id="contractTemplateName" class="text-xs text-gray-400 truncate max-w-[150px]"></span>
+                                    <button onclick="document.getElementById('contractTemplateInput').click()" class="text-xs text-gray-500 hover:text-primary flex items-center gap-1 transition-colors">
+                                        <i class="fa-solid fa-paperclip"></i> 上传模板 (PDF/Word/图片)
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-3">*合同风格</label>
+                            <div class="flex gap-2 bg-gray-50 p-1 rounded-lg w-fit border border-gray-100">
+                                <button onclick="selectContractStyle(this, '详细版')" class="contract-style-btn flex-1 px-5 py-1.5 text-xs font-medium rounded-md transition-colors bg-white text-primary border border-primary shadow-sm">详细版</button>
+                                <button onclick="selectContractStyle(this, '标准版')" class="contract-style-btn flex-1 px-5 py-1.5 text-xs font-medium rounded-md transition-colors text-gray-500 border border-transparent hover:text-gray-700">标准版</button>
+                                <button onclick="selectContractStyle(this, '精简版')" class="contract-style-btn flex-1 px-5 py-1.5 text-xs font-medium rounded-md transition-colors text-gray-500 border border-transparent hover:text-gray-700">精简版</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-3">合同名称</label>
+                            <input type="text" id="contractNameInput" placeholder="如：房屋租赁合同" class="w-full bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-primary transition-colors">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-3">合同主体身份</label>
+                        <input type="text" id="contractPartyInput" placeholder="输入您在合同中的立场，如甲方、乙方等" class="w-full bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-primary transition-colors">
+                    </div>
+
+                    <div class="pt-2 border-t border-gray-50">
+                        <button id="contractGenerateBtn" onclick="executeContractGeneration()" class="w-full bg-gray-100 text-gray-400 font-bold py-3 rounded-xl transition-all duration-300 shadow-sm">
+                            开始生成
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="messagesWrapper" class="w-full max-w-4xl px-4 py-6 hidden flex-col gap-6 pb-40"></div>
+        </div>
+
+        <div id="fixedInputContainer" class="absolute bottom-0 w-full pt-10 pb-6 px-4 md:px-8 bg-gradient-to-t from-[#F3F5F9] via-[#F3F5F9] to-transparent hidden">
+            <div class="max-w-4xl mx-auto relative">
+                <div class="bg-white rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.06)] border border-gray-200 flex flex-col focus-within:border-blue-300 transition-colors">
+                    <textarea id="questionInput" rows="1" placeholder="发送消息..." class="w-full bg-transparent text-gray-800 p-4 pb-2 focus:outline-none resize-none max-h-48 text-[15px]" oninput="this.style.height = 'auto'; this.style.height = (this.scrollHeight) + 'px'; updateSendBtn(this);" onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); executeSend(this); }"></textarea>
+                    <div class="flex justify-between items-center px-3 py-2">
+                        <div class="flex items-center gap-2">
+                            <button onclick="toggleDeepThink()" class="deep-think-btn text-gray-400 hover:text-primary p-2 rounded-lg hover:bg-blue-50 transition-colors"><i class="fa-solid fa-atom text-lg"></i></button>
+                        </div>
+                        <button id="chatSendBtn" onclick="executeSend(document.getElementById('questionInput'))" class="w-8 h-8 rounded-full bg-gray-100 text-gray-400 hover:bg-primary hover:text-white flex items-center justify-center transition-colors shadow-md"><i class="fa-solid fa-arrow-up text-sm"></i></button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
+    <div id="adminModal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50 transition-opacity backdrop-blur-sm">
+        <div class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-gray-100 flex flex-col max-h-[85vh] overflow-hidden">
+            <div class="flex justify-between items-center px-6 py-4 border-b border-gray-100 bg-gray-50">
+                <h2 class="text-lg font-bold text-gray-800 flex items-center"><i class="fa-solid fa-folder-open text-primary mr-2"></i> 我的私有知识库</h2>
+                <button onclick="closeAdminModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-6 overflow-y-auto flex-1 bg-white">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-blue-50/50 p-4 rounded-xl border border-blue-100 text-center">
+                        <div class="text-gray-500 text-xs mb-1">已接入文档总数</div>
+                        <div class="text-2xl font-bold text-primary" id="statDocs">-</div>
+                    </div>
+                    <div class="bg-emerald-50/50 p-4 rounded-xl border border-emerald-100 text-center">
+                        <div class="text-gray-500 text-xs mb-1">解析知识片段</div>
+                        <div class="text-2xl font-bold text-emerald-600" id="statChunks">-</div>
+                    </div>
+                    <div class="bg-purple-50/50 p-4 rounded-xl border border-purple-100 text-center">
+                        <div class="text-gray-500 text-xs mb-1">累计问答交互</div>
+                        <div class="text-2xl font-bold text-purple-600" id="statQueries">-</div>
+                    </div>
+                </div>
+
+                <div class="mb-5 p-5 bg-gray-50 border border-gray-200 rounded-xl flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div class="flex flex-col md:flex-row items-center gap-3 w-full">
+                        <select id="adminUploadDocType" class="bg-white border border-gray-300 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2 w-full md:w-36 shadow-sm">
+                            <option value="LAW_REGULATION">⚖️ 法规库 (私有)</option>
+                        </select>
+                        <input type="file" id="adminFileInput" style="display: block;" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-primary hover:file:bg-blue-100 cursor-pointer">
+                    </div>
+                    <button onclick="adminUploadFile()" class="w-full md:w-auto px-5 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-blue-600 transition-colors shadow-sm flex justify-center items-center gap-2 whitespace-nowrap">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> 确认上传
+                    </button>
+                </div>
+
+                <h3 class="text-sm font-semibold text-gray-700 mb-3 pl-1">知识库文档列表</h3>
+                <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+                    <table class="w-full text-left text-sm text-gray-600">
+                        <thead class="bg-gray-50 text-xs uppercase text-gray-500 border-b border-gray-200">
+                            <tr>
+                                <th class="px-4 py-3 font-semibold">文档名称</th>
+                                <th class="px-4 py-3 w-28 font-semibold">状态</th>
+                                <th class="px-4 py-3 w-40 font-semibold">上传时间</th>
+                                <th class="px-4 py-3 w-20 text-center font-semibold">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="docsTableBody" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
     <script>
-        const API_BASE = 'http://111.228.63.30/api/v1';
-        let currentSessionId = null;
-
-        // ================= WebSocket + 兜底混合监听 =================
-        const socket = io('http://111.228.63.30');
-        let currentUploadingDocId = null;
-
-        // 统一处理文档状态变更 UI
-        function handleDocStatus(doc_id, status) {
-            const statusEl = document.getElementById('uploadStatus');
-            if (doc_id === currentUploadingDocId) {
-                if (status === 'READY') {
-                    statusEl.innerHTML = `向量化完毕！文档已入库。`;
-                    if(document.getElementById('adminModal').style.display === 'flex') {
-                        loadDocsTable(true); // 静默刷新表格
-                        openAdminModal();    // 刷新顶部统计数字
-                    }
-                    setTimeout(() => statusEl.classList.add('hidden'), 6000);
-                } else if (status === 'FAILED') {
-                    statusEl.classList.replace('text-green-400', 'text-red-400');
-                    statusEl.innerHTML = `向量化失败，可能文档已损坏。`;
-                }
-                // 处理完毕后清空，结束所有监控
-                currentUploadingDocId = null;
-            }
+        // 让请求跟随当前域名/IP走
+        const API_BASE = '/api/v1';
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
         }
+        let currentSessionId = null;
+        let isDeepThinkEnabled = false;
+        let currentModule = 'chat';
 
-        // 监听实时 WebSocket 推送
-        socket.on('doc_status_update', function(data) {
-            console.log("收到后端实时推送:", data);
-            handleDocStatus(data.doc_id, data.status);
+        let currentReportMarkdown = "";
+        let currentReportTitle = "预览报告";
+
+        const activeRequests = {};
+        const sessionLoadingDOM = {};
+
+        // 全局对象缓存卡片数据，解决大文本 HTML 注入导致的语法断裂问题
+        const reportDataStore = {};
+        let reportIdCounter = 0;
+
+        // 文档处理进度缓存（doc_id -> progress）
+        const docProgressMap = {};
+
+        const socket = io({
+            transports: ['websocket'],
+            reconnection: true,
+            reconnectionAttempts: 5
         });
 
-        // ================= UI 交互逻辑 =================
-        // 手机端侧边栏切换逻辑
-        function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const backdrop = document.getElementById('mobileBackdrop');
-            if (sidebar.classList.contains('-translate-x-full')) {
-                sidebar.classList.remove('-translate-x-full');
-                backdrop.classList.remove('hidden');
-            } else {
-                sidebar.classList.add('-translate-x-full');
-                backdrop.classList.add('hidden');
-            }
-        }
+        socket.on('connect', () => {
+            console.log('WebSocket connected');
+        });
 
-        // 页面初始化鉴权
-        window.onload = async () => {
-            const token = localStorage.getItem('legal_rag_token');
-            const phone = localStorage.getItem('user_phone');
-            if (!token) {
-                window.location.href = 'login.html';
+        socket.on('doc_status_update', (data) => {
+            const adminModal = document.getElementById('adminModal');
+            if (adminModal && adminModal.style.display === 'flex') {
+                delete docProgressMap[data.doc_id];
+                loadDocsTable(true);
+            }
+        });
+
+        socket.on('doc_progress_update', (data) => {
+            docProgressMap[data.doc_id] = data.progress;
+            updateDocProgress(data.doc_id, data.progress);
+        });
+
+        // 异步聊天结果推送（广播模式，客户端按 user_id + session_id 过滤）
+        socket.on('chat_response', (data) => {
+            const myUserId = sessionStorage.getItem('user_id');
+            if (data.user_id && myUserId && data.user_id !== myUserId) return;
+            const sessionId = data.session_id;
+            // 移除 loading 动画
+            if (sessionLoadingDOM[sessionId]) {
+                document.getElementById(sessionLoadingDOM[sessionId])?.remove();
+                delete sessionLoadingDOM[sessionId];
+            }
+            delete activeRequests[sessionId];
+
+            // 只处理当前活跃会话的结果
+            if (currentSessionId !== sessionId) {
+                loadHistoryList();
                 return;
             }
-            if (phone) {
-                document.getElementById('userPhoneDisplay').innerText = phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2');
-            }
-            await loadHistoryList();
-            const historyList = document.getElementById('historyList');
-            if (historyList.children.length > 0) {
-                historyList.children[0].click();
-            } else {
-                 startNewSession();
-            }
-        };
 
-        function getHeaders() {
-            const token = localStorage.getItem('legal_rag_token');
-            return {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            };
-        }
+            if (data.code === 200) {
+                const answer = data.data.answer || "（未返回内容）";
+                const resTopic = data.data.topic || "AI 回答";
 
-        // 加载侧边栏历史列表
-        async function loadHistoryList() {
-            try {
-                const res = await fetch(`${API_BASE}/chat/sessions`, { headers: getHeaders() });
-                if (res.status === 401) { logout(); return; }
-
-                const json = await res.json();
-                const listContainer = document.getElementById('historyList');
-                listContainer.innerHTML = '';
-
-                if (json.code === 200 && json.data) {
-                    json.data.forEach(session => {
-                        const item = document.createElement('div');
-                        const isActive = currentSessionId === session.id;
-                        item.className = `group flex items-center gap-3 p-3 rounded-md cursor-pointer hover:bg-gray-700 text-sm mb-1 text-gray-300 transition-colors ${isActive ? 'history-active text-white font-medium' : ''}`;
-                        item.onclick = () => switchSession(session.id, session.topic);
-
-                        item.innerHTML = `
-                            <i class="fa-regular fa-message ${isActive ? 'text-blue-400' : 'text-gray-400'} shrink-0"></i>
-                            <span class="truncate flex-1">${session.topic}</span>
-                            <button onclick="deleteSession('${session.id}', event)" class="text-gray-500 hover:text-red-400 p-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0" title="删除对话">
-                                <i class="fa-solid fa-trash-can"></i>
-                            </button>
-                        `;
-                        listContainer.appendChild(item);
-                    });
-                }
-            } catch (err) {
-                console.error("加载历史列表失败", err);
-            }
-        }
-
-        // 切换历史会话
-        async function switchSession(sessionId, topic) {
-            if (window.innerWidth < 768) toggleSidebar();
-            currentSessionId = sessionId;
-            updateTopTitle(topic);
-            loadHistoryList();
-
-            try {
-                const res = await fetch(`${API_BASE}/chat/${sessionId}/history`, { headers: getHeaders() });
-                const json = await res.json();
-                const chatContainer = document.getElementById('chatContainer');
-                Array.from(chatContainer.children).forEach(child => {
-                    if (child.id !== 'welcomeMessage') child.remove();
-                });
-                document.getElementById('welcomeMessage').style.display = 'none';
-
-                if (json.code === 200 && json.data.messages && json.data.messages.length > 0) {
-                    json.data.messages.forEach(m => {
-                        appendMessage(m.role, m.content, m.citations || [], false);
-                    });
+                if ((currentModule === 'research' || currentModule === 'contract') && answer.length > 300) {
+                    appendReportCard(resTopic, answer, true);
                 } else {
-                    document.getElementById('welcomeMessage').style.display = 'flex';
+                    appendMessage('assistant', answer, data.data.citations || [], true);
                 }
-            } catch (err) {
-                console.error("加载对话失败", err);
+
+                document.getElementById('mobileTopicDisplay').innerText = resTopic;
+                loadHistoryList();
+            } else {
+                appendMessage('assistant', `错误：${data.message || '未知错误'}`, [], false);
             }
-        }
+        });
 
-        // ================= 发起新对话 =================
-        function startNewSession() {
-            // 直接将当前会话 ID 置空
-            currentSessionId = null;
-            updateTopTitle("新法律咨询");
+        socket.on('disconnect', () => {
+            console.warn('WebSocket disconnected');
+        });
 
-            // 清空聊天内容，重新显示欢迎卡片
-            const container = document.getElementById('chatContainer');
-            Array.from(container.children).forEach(child => {
-                if (child.id !== 'welcomeMessage') child.remove();
+        function switchModule(moduleName) {
+            currentModule = moduleName;
+
+            setDeepThinkState(moduleName === 'research');
+
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('text-primary');
+                item.classList.add('text-gray-500', 'hover:text-gray-800');
+                const iconDiv = item.querySelector('.nav-icon');
+                if(iconDiv) { iconDiv.classList.remove('bg-blue-50'); iconDiv.classList.add('hover:bg-gray-50'); }
             });
-            document.getElementById('welcomeMessage').style.display = 'flex';
-
-            // 取消左侧边栏所有历史记录的高亮状态
-            const historyList = document.getElementById('historyList');
-            if (historyList) {
-                Array.from(historyList.children).forEach(item => {
-                    item.classList.remove('history-active', 'text-white', 'font-medium');
-                    const icon = item.querySelector('.fa-message');
-                    if (icon) {
-                        icon.classList.remove('text-blue-400');
-                        icon.classList.add('text-gray-400');
-                    }
-                });
+            const activeItem = document.getElementById(`nav-${moduleName}`);
+            if (activeItem) {
+                activeItem.classList.remove('text-gray-500', 'hover:text-gray-800');
+                activeItem.classList.add('text-primary');
+                const iconDiv = activeItem.querySelector('.nav-icon');
+                if(iconDiv) { iconDiv.classList.remove('hover:bg-gray-50'); iconDiv.classList.add('bg-blue-50'); }
             }
 
-            // 如果在手机端，收起侧边栏
-            if (window.innerWidth < 768) {
-                const sidebar = document.getElementById('sidebar');
-                if (!sidebar.classList.contains('-translate-x-full')) {
-                    toggleSidebar();
-                }
-            }
+            startNewSession();
+            loadHistoryList();
         }
 
-        function handleEnter(e) {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                sendQuestion();
-            }
-            e.target.style.height = 'auto';
-            e.target.style.height = (e.target.scrollHeight) + 'px';
-        }
+        function toggleUIState(hasChat) {
+            const welcomes = ['chat', 'research', 'contract'].map(name => document.getElementById(`welcomeMessage_${name}`));
+            const msgWrap = document.getElementById('messagesWrapper');
+            const fixedInput = document.getElementById('fixedInputContainer');
 
-        // ================= 发送问题 =================
-        async function sendQuestion() {
-            const inputEl = document.getElementById('questionInput');
-            const question = inputEl.value.trim();
-
-            // 如果没输入文字，直接返回
-            if (!question) return;
-
-            // 如果当前没有 Session ID，说明是刚点击了"新对话"，此时才向后端申请创建！
-            if (!currentSessionId) {
-                try {
-                    const createRes = await fetch(`${API_BASE}/chat/sessions`, {
-                        method: 'POST',
-                        headers: getHeaders()
-                    });
-                    const createJson = await createRes.json();
-                    if (createJson.code === 200) {
-                        currentSessionId = createJson.data.session_id;
-                    } else {
-                        alert("创建会话失败，请重试！");
-                        return;
-                    }
-                } catch (err) {
-                    alert("网络异常，无法创建新会话！");
-                    return;
-                }
-            }
-
-            // 拿到 ID 后，正常走接下来的对话流程
-            document.getElementById('welcomeMessage').style.display = 'none';
-            appendMessage('user', question, [], false);
-
-            inputEl.value = '';
-            inputEl.style.height = 'auto';
-
-            const loadingId = appendLoading();
-
-            try {
-                const res = await fetch(`${API_BASE}/chat/${currentSessionId}`, {
-                    method: 'POST',
-                    headers: getHeaders(),
-                    body: JSON.stringify({ question: question })
-                });
-                const json = await res.json();
-                document.getElementById(loadingId).remove();
-
-                if (json.code === 200) {
-                    const answer = json.data.answer || "（未返回内容）";
-                    const citations = json.data.citations || [];
-                    appendMessage('assistant', answer, citations, true);
-
-                    if (json.data.topic) {
-                        updateTopTitle(json.data.topic);
-                    }
-
-                    // 发送成功后刷新侧边栏，新建的会话就会在这里顺滑地显示出来了
-                    loadHistoryList();
-                } else {
-                    appendMessage('assistant', `发生错误：${json.message}`, [], false);
-                }
-            } catch (err) {
-                document.getElementById(loadingId).remove();
-                appendMessage('assistant', "网络超时，请检查后端服务是否正常。", [], false);
-            }
-        }
-
-        // 渲染聊天气泡
-        function appendMessage(role, content, citations = [], isTyping = false) {
-            const container = document.getElementById('chatContainer');
-            const isUser = role === 'user';
-            const msgDiv = document.createElement('div');
-            msgDiv.className = `w-full ${isUser ? 'bg-[#343541]' : 'bg-[#444654] border-t border-b border-gray-700'} py-6 px-4 flex justify-center`;
-
-            let citationsHtml = '';
-            if (!isUser && citations && citations.length > 0) {
-                citationsHtml = `
-                    <div class="mt-4 pt-3 border-t border-gray-600 hidden opacity-0 transition-opacity duration-500" id="citations-box">
-                        <p class="text-xs text-gray-400 mb-2"><i class="fa-solid fa-book text-blue-400 mr-1"></i> 来源追溯：</p>
-                        <div class="flex flex-wrap gap-2">
-                            ${citations.map((c, idx) => `
-                                <div class="text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded border border-gray-600 cursor-help" title="${(c.content_snippet || c.content || '').replace(/"/g, '&quot;')}">
-                                    文档片段 ${idx + 1}
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-                `;
-            }
-
-            msgDiv.innerHTML = `
-                <div class="max-w-3xl w-full flex gap-4 md:gap-6">
-                    <div class="w-8 h-8 flex-shrink-0 rounded-sm flex items-center justify-center ${isUser ? 'bg-indigo-500' : 'bg-emerald-600'}">
-                        <i class="fa-solid ${isUser ? 'fa-user' : 'fa-scale-balanced'} text-white text-sm"></i>
-                    </div>
-                    <div class="flex-1 space-y-2 overflow-hidden">
-                        <div class="text-sm font-semibold text-gray-300">${isUser ? '您' : 'AI 法律顾问'}</div>
-                        <div class="text-base markdown-body text-gray-100 whitespace-pre-wrap content-box"></div>
-                        ${citationsHtml}
-                    </div>
-                </div>
-            `;
-            container.appendChild(msgDiv);
-            const contentBox = msgDiv.querySelector('.content-box');
-            const citationsBox = msgDiv.querySelector('#citations-box');
-
-            if (isUser || !isTyping) {
-                contentBox.innerHTML = isUser ? content : marked.parse(content);
-                if (citationsBox) citationsBox.classList.remove('hidden', 'opacity-0');
-                container.scrollTop = container.scrollHeight;
+            if (hasChat) {
+                welcomes.forEach(w => w?.classList.add('hidden'));
+                msgWrap.classList.remove('hidden'); msgWrap.classList.add('flex');
+                fixedInput.classList.remove('hidden');
             } else {
-                let i = 0;
-                const speed = 25;
-                const timer = setInterval(() => {
-                    // 智能判断：用户当前是否正在故意往上翻阅
-                    const isNearBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 50;
+                msgWrap.classList.add('hidden'); msgWrap.classList.remove('flex');
+                fixedInput.classList.add('hidden');
 
-                    if (i <= content.length) {
-                        contentBox.innerHTML = marked.parse(content.substring(0, i)) + '<span class="animate-pulse font-bold">▌</span>';
-                        // 用户待在底部时才自动跟随滚动
-                        if (isNearBottom) container.scrollTop = container.scrollHeight;
-                        i++;
-                    } else {
-                        clearInterval(timer);
-                        contentBox.innerHTML = marked.parse(content);
-                        if (citationsBox) {
-                            citationsBox.classList.remove('hidden');
-                            setTimeout(() => citationsBox.classList.remove('opacity-0'), 100);
-                        }
-                        if (isNearBottom) container.scrollTop = container.scrollHeight;
-                    }
-                }, speed);
+                welcomes.forEach(w => w?.classList.add('hidden'));
+                const activeWelcome = document.getElementById(`welcomeMessage_${currentModule}`);
+                if(activeWelcome) {
+                    activeWelcome.classList.remove('hidden');
+                    activeWelcome.classList.add('flex');
+                }
+
+                if(currentModule === 'contract') toggleContractPrompt();
             }
         }
 
-        function appendLoading() {
-            const container = document.getElementById('chatContainer');
-            const id = 'loading-' + Date.now();
-            const msgDiv = document.createElement('div');
-            msgDiv.id = id;
-            msgDiv.className = `w-full bg-[#444654] border-t border-b border-gray-700 py-6 px-4 flex justify-center`;
-            msgDiv.innerHTML = `
-                <div class="max-w-3xl w-full flex gap-4 md:gap-6">
-                    <div class="w-8 h-8 flex-shrink-0 rounded-sm flex items-center justify-center bg-emerald-600">
-                        <i class="fa-solid fa-scale-balanced text-white text-sm"></i>
-                    </div>
-                    <div class="flex-1 flex items-center">
-                        <div class="flex space-x-1 animate-pulse">
-                            <div class="w-2 h-2 bg-gray-400 rounded-full"></div>
-                            <div class="w-2 h-2 bg-gray-400 rounded-full"></div>
-                            <div class="w-2 h-2 bg-gray-400 rounded-full"></div>
-                        </div>
-                        <span class="ml-3 text-sm text-gray-400 font-medium">翻阅法律知识库中...</span>
-                    </div>
-                </div>
-            `;
-            container.appendChild(msgDiv);
-            container.scrollTop = container.scrollHeight;
-            return id;
+        const DEFAULT_CONTRACT_PROMPT = "帮我起草一份【合同类型】，甲方为【甲方身份/相关背景】，乙方为【乙方身份/相关背景】。\n本合同的主要内容是【简要说明项目、业务、交易或合作事项】，合同中需明确【费用金额、支付方式、双方主要权利义务等】。\n本合同需要特别强调的条款【如保密、知识产权归属、违约责任、验收标准或争议解决方式等】。";
+        let currentContractStyle = '详细版';
+        let customTemplateText = '';
+
+        function toggleContractPrompt() {
+            const isChecked = document.getElementById('contractDefaultToggle').checked;
+            document.getElementById('contractPromptInput').value = isChecked ? DEFAULT_CONTRACT_PROMPT : '';
+            const label = document.getElementById('contractToggleLabel');
+            if (isChecked) {
+                label.className = label.className.replace(/bg-gray-\d+ text-gray-\d+/, 'bg-primary text-white');
+            } else {
+                label.className = label.className.replace(/bg-primary text-white/, 'bg-gray-200 text-gray-500');
+            }
+            updateContractBtn();
         }
 
-        // ================= 文件上传逻辑 (WebSocket + 兜底) =================
-        document.getElementById('fileInput').addEventListener('change', async (e) => {
-            const file = e.target.files[0];
+        function updateContractBtn() {
+            const btn = document.getElementById('contractGenerateBtn');
+            const hasText = document.getElementById('contractPromptInput').value.trim().length > 0;
+            if (hasText) {
+                btn.className = btn.className.replace(/bg-gray-\d+ text-gray-\d+/, 'bg-primary text-white');
+            } else {
+                btn.className = btn.className.replace(/bg-primary text-white/, 'bg-gray-100 text-gray-400');
+            }
+        }
+
+        function selectContractStyle(btn, styleName) {
+            currentContractStyle = styleName;
+            document.querySelectorAll('.contract-style-btn').forEach(b => {
+                b.classList.remove('bg-white', 'text-primary', 'border-primary', 'shadow-sm');
+                b.classList.add('text-gray-500', 'border-transparent');
+            });
+            btn.classList.remove('text-gray-500', 'border-transparent');
+            btn.classList.add('bg-white', 'text-primary', 'border-primary', 'shadow-sm');
+        }
+
+        async function handleTemplateUpload(event) {
+            const file = event.target.files[0];
             if (!file) return;
 
-            const token = localStorage.getItem('legal_rag_token');
+            const fileNameSpan = document.getElementById('contractTemplateName');
+            fileNameSpan.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-primary"></i> 正在智能解析 ${file.name}...`;
+
+            const token = sessionStorage.getItem('legal_rag_token');
             const formData = new FormData();
             formData.append('file', file);
-            formData.append('doc_type', 'LAW_REGULATION');
-
-            const statusEl = document.getElementById('uploadStatus');
-            statusEl.classList.remove('hidden');
-            statusEl.classList.replace('text-red-400', 'text-green-400');
-            statusEl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin text-blue-400"></i> 文件上传并排队处理中，请稍候...`;
 
             try {
-                const res = await fetch(`${API_BASE}/docs/upload`, {
+                const res = await fetch(`${API_BASE}/docs/extract_text`, {
                     method: 'POST',
                     headers: { 'Authorization': `Bearer ${token}` },
                     body: formData
                 });
                 const json = await res.json();
 
-                if(json.code === 200) {
-                    currentUploadingDocId = json.data.doc_id;
-                    statusEl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin text-purple-400"></i> AI 模型正在解析并向量化文档，预计需几十秒...`;
-
-                    // 轻量级兜底轮询：防止 WebSocket 意外丢包
-                    const fallbackPoll = setInterval(async () => {
-                        if (!currentUploadingDocId) {
-                            clearInterval(fallbackPoll);
-                            return;
-                        }
-                        try {
-                            const listRes = await fetch(`${API_BASE}/docs?page_size=100&_t=${new Date().getTime()}`, { headers: getHeaders() });
-                            const listJson = await listRes.json();
-                            const myDoc = listJson.data.results.find(d => d.doc_id === currentUploadingDocId);
-
-                            if (myDoc && (myDoc.status === 'READY' || myDoc.status === 'FAILED')) {
-                                clearInterval(fallbackPoll);
-                                handleDocStatus(myDoc.doc_id, myDoc.status);
-                            }
-                        } catch(err) {
-                            console.error("兜底轮询异常", err);
-                        }
-                    }, 3000);
-
+                if (json.code === 200) {
+                    customTemplateText = json.data.text;
+                    fileNameSpan.innerHTML = `<span class="text-green-500"><i class="fa-solid fa-check"></i> ${file.name}</span>`;
+                    alert("模板解析成功！大模型将在起草时深度参考此内容。");
                 } else {
-                    throw new Error(json.message);
+                    fileNameSpan.innerHTML = `<span class="text-red-500"><i class="fa-solid fa-xmark"></i> 解析失败</span>`;
+                    alert(json.message || "文件解析失败");
+                }
+            } catch (e) {
+                fileNameSpan.innerHTML = `<span class="text-red-500"><i class="fa-solid fa-xmark"></i> 网络错误</span>`;
+                alert("上传模板失败，请检查网络或后端服务是否正常");
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        async function executeContractGeneration() {
+            const promptText = document.getElementById('contractPromptInput').value.trim();
+            const rawContractName = document.getElementById('contractNameInput').value.trim();
+            const partyIdentity = document.getElementById('contractPartyInput').value.trim() || '未指定';
+
+            if (!promptText) return alert("请填写合同基本信息描述！");
+
+            const finalContractName = rawContractName || "智能起草合同";
+
+            let finalPrompt = `【合同名称】：${finalContractName}\n【合同风格】：${currentContractStyle}\n【我的立场身份】：${partyIdentity}\n【具体要求】：\n${promptText}`;
+            if (customTemplateText) {
+                finalPrompt += `\n\n【参考模板内容】：\n${customTemplateText}`;
+            }
+
+            if (!currentSessionId) {
+                try {
+                    const res = await fetch(`${API_BASE}/chat/sessions`, {
+                        method: 'POST', headers: getHeaders(),
+                        body: JSON.stringify({ module: currentModule, topic: finalContractName })
+                    });
+                    const json = await res.json();
+                    if (json.code === 200) currentSessionId = json.data.session_id;
+                    else return alert("创建会话失败！");
+                } catch (e) { return alert("网络异常！"); }
+            }
+
+            toggleUIState(true);
+
+            const displayMessage = `请帮我生成一份《${finalContractName}》，风格为：${currentContractStyle}。`;
+            appendMessage('user', displayMessage, [], false);
+
+            activeRequests[currentSessionId] = true;
+            const loadingId = appendLoading();
+            sessionLoadingDOM[currentSessionId] = loadingId;
+            const reqSessionId = currentSessionId;
+            const reqModule = currentModule;
+
+            try {
+                // 发送请求，立即返回。结果通过 SocketIO 'chat_response' 事件推送
+                const res = await fetch(`${API_BASE}/chat/${reqSessionId}`, {
+                    method: 'POST', headers: getHeaders(),
+                    body: JSON.stringify({ question: finalPrompt, deep_think: isDeepThinkEnabled })
+                });
+                const json = await res.json();
+
+                if (json.code !== 200) {
+                    if (sessionLoadingDOM[reqSessionId]) document.getElementById(sessionLoadingDOM[reqSessionId])?.remove();
+                    delete activeRequests[reqSessionId];
+                    delete sessionLoadingDOM[reqSessionId];
+                    appendMessage('assistant', `发生错误：${json.message}`, [], false);
+                }
+                // 成功时不做处理，等待 SocketIO 推送 chat_response 事件
+            } catch (err) {
+                if (sessionLoadingDOM[reqSessionId]) document.getElementById(sessionLoadingDOM[reqSessionId])?.remove();
+                delete activeRequests[reqSessionId];
+                delete sessionLoadingDOM[reqSessionId];
+                appendMessage('assistant', `网络请求异常，请检查网络连接后重试。`, [], false);
+            }
+        }
+
+        function setDeepThinkState(state) {
+            isDeepThinkEnabled = state;
+            document.querySelectorAll('.deep-think-btn').forEach(btn => {
+                if (state) {
+                    btn.classList.remove('text-gray-600', 'text-gray-400', 'border-gray-200', 'hover:bg-blue-50');
+                    btn.classList.add('text-primary', 'border-primary', 'bg-blue-50', 'font-bold');
+                } else {
+                    btn.classList.remove('text-primary', 'border-primary', 'bg-blue-50', 'font-bold');
+                    btn.classList.add('text-gray-400', 'hover:bg-blue-50');
+                }
+            });
+        }
+        function toggleDeepThink() { setDeepThinkState(!isDeepThinkEnabled); }
+
+        function fillResearchExample(el) {
+            const input = document.getElementById('researchQuestionInput');
+            input.value = el.dataset.text;
+            input.focus();
+            updateSendBtn(input);
+        }
+
+        function updateSendBtn(input) {
+            const map = {
+                'welcomeQuestionInput': 'welcomeSendBtn',
+                'researchQuestionInput': 'researchSendBtn',
+                'questionInput': 'chatSendBtn'
+            };
+            const btn = document.getElementById(map[input.id]);
+            if (!btn) return;
+            const hasText = input.value.trim().length > 0;
+            if (hasText) {
+                btn.className = btn.className.replace(/bg-gray-\d+ text-gray-\d+/, 'bg-primary text-white');
+            } else {
+                btn.className = btn.className.replace(/bg-primary text-white/, 'bg-gray-100 text-gray-400');
+            }
+        }
+
+        window.onload = async () => {
+            const token = sessionStorage.getItem('legal_rag_token');
+            const phone = sessionStorage.getItem('user_phone');
+            if (!token) { window.location.href = 'login.html'; return; }
+            switchModule('chat');
+        };
+
+        function getHeaders() {
+            const token = sessionStorage.getItem('legal_rag_token');
+            return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+        }
+
+        function startNewSession() {
+            currentSessionId = null;
+            document.getElementById('mobileTopicDisplay').innerText = "新对话";
+            document.getElementById('messagesWrapper').innerHTML = '';
+            toggleUIState(false);
+            loadHistoryList();
+        }
+
+        async function loadHistoryList() {
+            try {
+                const res = await fetch(`${API_BASE}/chat/sessions?module=${currentModule}`, { headers: getHeaders() });
+                if (res.status === 401) { logout(); return; }
+                const json = await res.json();
+                const listContainer = document.getElementById('historyList');
+                listContainer.innerHTML = '';
+                if (json.code === 200 && json.data) {
+                    json.data.forEach(session => {
+                        const isActive = currentSessionId === session.id;
+                        const safeTopic = escapeHtml(session.topic || '新会话');
+                        listContainer.innerHTML += `
+                            <div onclick="switchSession('${session.id}', '${safeTopic}')" class="group flex items-center gap-3 p-2.5 rounded-lg cursor-pointer text-sm mb-0.5 transition-colors ${isActive ? 'bg-blue-50 text-primary font-medium' : 'text-gray-600 hover:bg-gray-100'}">
+                                <i class="fa-regular fa-message shrink-0 ${isActive ? 'text-primary' : 'text-gray-400'}"></i>
+                                <span class="truncate flex-1">${safeTopic}</span>
+                                <button onclick="deleteSession('${session.id}', event)" class="text-gray-400 hover:text-red-500 p-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"><i class="fa-solid fa-trash-can"></i></button>
+                            </div>`;
+                    });
+                }
+            } catch (err) {}
+        }
+
+        async function switchSession(sessionId, topic) {
+            currentSessionId = sessionId;
+            const reqSessionId = sessionId;
+            const reqModule = currentModule;
+
+            document.getElementById('mobileTopicDisplay').innerText = topic;
+            loadHistoryList();
+
+            const msgWrap = document.getElementById('messagesWrapper');
+            msgWrap.innerHTML = '';
+            toggleUIState(true);
+            const historyLoadingId = appendLoading();
+
+            try {
+                const res = await fetch(`${API_BASE}/chat/${reqSessionId}/history`, { headers: getHeaders() });
+                const json = await res.json();
+                if (currentSessionId !== reqSessionId || currentModule !== reqModule) return;
+
+                document.getElementById(historyLoadingId)?.remove();
+
+                if (json.code === 200 && json.data.messages) {
+                    json.data.messages.forEach(m => {
+                        if (m.role === 'assistant' && (currentModule === 'research' || currentModule === 'contract') && m.content.length > 300) {
+                            appendReportCard(topic, m.content, false);
+                        } else {
+                            appendMessage(m.role, m.content, m.citations || [], false);
+                        }
+                    });
+
+                    if (activeRequests[reqSessionId]) {
+                        const newLoadingId = appendLoading();
+                        sessionLoadingDOM[reqSessionId] = newLoadingId;
+                    }
+
+                    const mainScrollArea = document.getElementById('chatContainer');
+                    mainScrollArea.scrollTop = mainScrollArea.scrollHeight;
+                } else if (json.data && json.data.messages && json.data.messages.length === 0) {
+                    toggleUIState(false);
                 }
             } catch (err) {
-                statusEl.classList.replace('text-green-400', 'text-red-400');
-                statusEl.innerText = `操作失败：${err.message || "无权限或网络异常"}`;
+                if (currentSessionId === reqSessionId) document.getElementById(historyLoadingId)?.remove();
             }
-            e.target.value = '';
-        });
-
-        // ================= 其他功能辅助 =================
-        function updateTopTitle(topic) {
-            const desktopTitle = document.getElementById('currentTopicDisplay');
-            const mobileTitle = document.getElementById('mobileTopicDisplay');
-            const newTitle = topic || "新法律咨询";
-            if(desktopTitle) desktopTitle.innerText = newTitle;
-            if(mobileTitle) mobileTitle.innerText = newTitle;
         }
 
-        async function deleteSession(sessionId, event) {
-            event.stopPropagation();
-            if (!confirm("确定要删除这条法律咨询记录吗？删除后不可恢复。")) return;
+        async function executeSend(inputEl) {
+            const question = inputEl.value.trim();
+            if (!question) return;
+
+            let reqSessionId = currentSessionId;
+            if (!reqSessionId) {
+                try {
+                    const res = await fetch(`${API_BASE}/chat/sessions`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ module: currentModule }) });
+                    const json = await res.json();
+                    if (json.code === 200) { reqSessionId = json.data.session_id; currentSessionId = reqSessionId; }
+                    else return alert("创建会话失败！");
+                } catch (err) { return alert("网络异常！"); }
+            }
+
+            const reqModule = currentModule;
+            toggleUIState(true);
+            appendMessage('user', question, [], false);
+            inputEl.value = ''; inputEl.style.height = 'auto'; updateSendBtn(inputEl);
+
+            activeRequests[reqSessionId] = true;
+            const loadingId = appendLoading();
+            sessionLoadingDOM[reqSessionId] = loadingId;
+
             try {
-                const res = await fetch(`${API_BASE}/chat/sessions/${sessionId}`, { method: 'DELETE', headers: getHeaders() });
-                if (res.status === 204 || res.status === 200) {
-                    // 如果删掉的刚好是当前高亮显示的会话，自动重置为一个未建档的纯净新对话
-                    if (currentSessionId === sessionId) {
-                        startNewSession();
-                    }
-                    loadHistoryList();
-                } else alert("删除失败，请稍后重试。");
-            } catch (err) { alert("网络异常，删除失败。"); }
-        }
+                // 发送请求，立即返回。结果通过 SocketIO 'chat_response' 事件推送
+                const res = await fetch(`${API_BASE}/chat/${reqSessionId}`, {
+                    method: 'POST', headers: getHeaders(),
+                    body: JSON.stringify({ question: question, deep_think: isDeepThinkEnabled })
+                });
+                const json = await res.json();
 
-        function exportChat() {
-            const container = document.getElementById('chatContainer');
-            if (container.children.length <= 1) {
-                alert("当前没有可导出的对话记录！"); return;
+                if (json.code !== 200) {
+                    const currentDOMId = sessionLoadingDOM[reqSessionId];
+                    if (currentDOMId) document.getElementById(currentDOMId)?.remove();
+                    delete activeRequests[reqSessionId];
+                    delete sessionLoadingDOM[reqSessionId];
+                    appendMessage('assistant', `错误：${json.message}`, [], false);
+                }
+                // 成功时不做处理，等待 SocketIO 推送 chat_response 事件
+            } catch (err) {
+                const currentDOMId = sessionLoadingDOM[reqSessionId];
+                if (currentDOMId) document.getElementById(currentDOMId)?.remove();
+                delete activeRequests[reqSessionId];
+                delete sessionLoadingDOM[reqSessionId];
+                appendMessage('assistant', `网络请求异常，请检查网络连接后重试。`, [], false);
             }
-            let textContent = "【智能法律咨询报告】\n导出时间：" + new Date().toLocaleString() + "\n----------------------------------------\n\n";
-            Array.from(container.children).forEach(msgDiv => {
-                if (msgDiv.id === 'welcomeMessage') return;
-                const isUser = msgDiv.querySelector('.fa-user') !== null;
-                const contentNode = msgDiv.querySelector('.content-box');
-                if (contentNode) textContent += `${isUser ? "用户提问：" : "AI 法务解答："}\n${contentNode.innerText || contentNode.textContent}\n\n`;
-            });
-            const blob = new Blob([textContent], { type: "text/plain;charset=utf-8" });
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = `${document.getElementById('currentTopicDisplay').innerText}_法律咨询意见.txt`;
-            a.click();
         }
 
-        let tablePollTimer = null;
+        function appendMessage(role, content, citations = [], isTyping = false) {
+            const container = document.getElementById('messagesWrapper');
+            const msgDiv = document.createElement('div');
+            const isUser = role === 'user';
+
+            let avatarHtml = isUser ? `<div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center shrink-0 mt-1"><i class="fa-solid fa-user text-blue-500"></i></div>`
+                                    : `<div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shrink-0 mt-1"><i class="fa-solid fa-robot text-white"></i></div>`;
+
+            let bubbleClass = isUser ? `bg-blue-50 border border-blue-100 text-gray-800 rounded-2xl rounded-tr-sm`
+                                     : `bg-white border border-gray-100 shadow-sm text-gray-800 rounded-2xl rounded-tl-sm`;
+
+            msgDiv.className = `flex gap-4 w-full ${isUser ? 'flex-row-reverse' : ''}`;
+            msgDiv.innerHTML = `
+                ${avatarHtml}
+                <div class="flex flex-col ${isUser ? 'items-end' : 'items-start'} max-w-[85%]">
+                    <span class="text-xs text-gray-400 mb-1 px-1">${isUser ? '我' : '小理 AI'}</span>
+                    <div class="${bubbleClass} p-4 text-[15px] leading-relaxed group">
+                        <div class="markdown-body content-box break-words overflow-hidden"></div>
+                    </div>
+                </div>`;
+            container.appendChild(msgDiv);
+            const contentBox = msgDiv.querySelector('.content-box');
+
+            if (isUser || !isTyping) {
+                contentBox.innerHTML = isUser ? escapeHtml(content).replace(/\n/g, '<br>') : marked.parse(content);
+                document.getElementById('chatContainer').scrollTop = document.getElementById('chatContainer').scrollHeight;
+            } else {
+                let i = 0; const timer = setInterval(() => {
+                    if (i <= content.length) {
+                        contentBox.innerHTML = marked.parse(content.substring(0, i)) + '<span class="inline-block w-2 h-4 bg-primary ml-1 animate-pulse align-middle"></span>';
+                        document.getElementById('chatContainer').scrollTop = document.getElementById('chatContainer').scrollHeight;
+                        i += 3;
+                    } else {
+                        clearInterval(timer);
+                        contentBox.innerHTML = marked.parse(content);
+                    }
+                }, 10);
+            }
+        }
+
+        // ===============================================
+        // 核心修复点：将报告数据存入全局字典，解决引号导致的 HTML 解析崩溃问题
+        // ===============================================
+        function appendReportCard(title, content, animate = false) {
+            const container = document.getElementById('messagesWrapper');
+            const msgDiv = document.createElement('div');
+
+            const safeTitle = escapeHtml(title || "生成结果文档");
+            const reportId = 'report_' + (++reportIdCounter);
+
+            // 把 AI 生成的大量文本存入内存字典，不再拼接到 html 字符串里
+            reportDataStore[reportId] = { title: safeTitle, content: content };
+
+            msgDiv.className = `flex gap-4 w-full`;
+            msgDiv.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shrink-0 mt-1"><i class="fa-solid fa-robot text-white"></i></div>
+                <div class="flex flex-col items-start max-w-[85%]">
+                    <span class="text-xs text-gray-400 mb-1 px-1">小理 AI</span>
+                    <div class="bg-white border border-gray-100 shadow-sm rounded-2xl rounded-tl-sm p-4 w-[320px] ${animate ? 'animate-fade-in-up' : ''}">
+                        <p class="text-sm mb-3">已为您生成内容，可点击预览与下载：</p>
+                        <div onclick="openReportDrawerFromStore('${reportId}')" class="group bg-blue-50/50 border border-blue-100 hover:border-primary rounded-xl p-4 cursor-pointer transition-all hover:shadow-md relative">
+                            <div class="flex items-start gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-white flex items-center justify-center shrink-0 text-primary"><i class="fa-solid fa-file-lines"></i></div>
+                                <div class="flex-1">
+                                    <h4 class="font-bold text-gray-800 text-sm line-clamp-1 group-hover:text-primary transition-colors">${safeTitle}</h4>
+                                    <p class="text-xs text-gray-500 mt-1">点击查看详情大纲及法条内容...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            container.appendChild(msgDiv);
+            document.getElementById('chatContainer').scrollTop = document.getElementById('chatContainer').scrollHeight;
+        }
+
+        // 从全局字典取出数据进行渲染
+        function openReportDrawerFromStore(reportId) {
+            const data = reportDataStore[reportId];
+            if (data) {
+                openReportDrawer(data.title, data.content);
+            }
+        }
+
+        function appendLoading() {
+            const id = 'loading-' + Date.now();
+            const msgDiv = document.createElement('div');
+            msgDiv.id = id; msgDiv.className = `flex gap-4 w-full`;
+            msgDiv.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shrink-0 mt-1"><i class="fa-solid fa-robot text-white"></i></div>
+                <div class="flex flex-col items-start max-w-[85%]">
+                    <div class="bg-white border border-gray-100 shadow-sm rounded-2xl p-4 flex items-center gap-3">
+                        <div class="flex space-x-1.5 h-5 items-center">
+                            <div class="w-2 h-2 bg-blue-400 rounded-full animate-bounce"></div><div class="w-2 h-2 bg-indigo-500 rounded-full animate-bounce" style="animation-delay: 0.15s"></div><div class="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style="animation-delay: 0.3s"></div>
+                        </div>
+                        <span class="text-sm text-gray-500">正在思考与撰写中... (长文书可能需要几十秒，请耐心等待)</span>
+                    </div>
+                </div>`;
+            document.getElementById('messagesWrapper').appendChild(msgDiv);
+            document.getElementById('chatContainer').scrollTop = document.getElementById('chatContainer').scrollHeight;
+            return id;
+        }
+
+        function openReportDrawer(title, md) {
+            currentReportTitle = title; currentReportMarkdown = md;
+            document.getElementById('reportDrawerTitle').innerText = title;
+            document.getElementById('reportContent').innerHTML = marked.parse(md);
+            document.getElementById('reportDrawer').classList.remove('translate-x-full');
+        }
+        function closeReportDrawer() { document.getElementById('reportDrawer').classList.add('translate-x-full'); }
+        function copyReport() { navigator.clipboard.writeText(currentReportMarkdown).then(() => alert("已复制！")); }
+
+        function exportReportPDF() {
+            html2pdf().set({ margin: 10, filename: `${currentReportTitle}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(document.getElementById('reportPrintArea')).save();
+        }
+        async function exportReportWord() {
+            const token = sessionStorage.getItem('legal_rag_token');
+            try {
+                const res = await fetch(`${API_BASE}/docs/export_word`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ content: currentReportMarkdown, title: currentReportTitle })
+                });
+                if (!res.ok) { const err = await res.json(); alert(err.message || '导出失败'); return; }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${currentReportTitle}.docx`;
+                a.click();
+                URL.revokeObjectURL(url);
+            } catch (e) {
+                alert('导出Word失败，请检查网络');
+            }
+        }
+
+        async function deleteSession(id, e) {
+            e.stopPropagation(); if (!confirm("确定删除？")) return;
+            try { await fetch(`${API_BASE}/chat/sessions/${id}`, { method: 'DELETE', headers: getHeaders() }); if (currentSessionId === id) startNewSession(); loadHistoryList(); } catch (err) {}
+        }
+        function logout() { sessionStorage.clear(); window.location.href = 'login.html'; }
+
+        // ================= 我的私有知识库管理逻辑 =================
+
         async function openAdminModal() {
             document.getElementById('adminModal').style.display = 'flex';
             await loadDocsTable(false);
-            if (tablePollTimer) clearInterval(tablePollTimer);
-            tablePollTimer = setInterval(() => loadDocsTable(true), 3000);
         }
 
         function closeAdminModal() {
             document.getElementById('adminModal').style.display = 'none';
-            if (tablePollTimer) { clearInterval(tablePollTimer); tablePollTimer = null; }
         }
 
-        function getStatusHtml(rawStatus) {
+        function getStatusHtml(rawStatus, docId) {
             const statusStr = String(rawStatus || '').toUpperCase();
-            if (statusStr.includes('READY') || statusStr.includes('SUCCESS') || statusStr === '2') {
-                return `<span class="px-2 py-1 text-xs rounded-full bg-green-900/50 text-green-400 border border-green-800 flex items-center gap-1 w-fit"><i class="fa-solid fa-check"></i> 已向量化</span>`;
-            }
-            if (statusStr.includes('FAIL') || statusStr.includes('ERROR') || statusStr === '3') {
-                return `<span class="px-2 py-1 text-xs rounded-full bg-red-900/50 text-red-400 border border-red-800 flex items-center gap-1 w-fit"><i class="fa-solid fa-triangle-exclamation"></i> 处理失败</span>`;
-            }
-            const isParsing = statusStr.includes('PARSING') || statusStr.includes('EMBEDDING') || statusStr.includes('PROCESS');
-            return `
-                <div class="flex flex-col gap-1.5 w-28">
-                    <span class="${isParsing ? 'text-purple-400' : 'text-blue-400'} text-[11px] font-medium flex items-center gap-1.5">
-                        <i class="fa-solid ${isParsing ? 'fa-cog' : 'fa-hourglass-half'} fa-spin"></i> ${isParsing ? '正在向量化...' : '排队等待中...'}
-                    </span>
-                    <div class="w-full bg-gray-700/80 rounded-full h-1.5 overflow-hidden">
-                        <div class="${isParsing ? 'bg-purple-500' : 'bg-blue-500'} h-1.5 rounded-full w-full animate-pulse"></div>
-                    </div>
-                </div>
-            `;
+            if (statusStr.includes('READY')) return `<span class="px-2.5 py-1 text-[11px] rounded-md bg-green-50 text-green-600 border border-green-100 flex items-center gap-1 w-fit"><i class="fa-solid fa-check"></i> 已就绪</span>`;
+            if (statusStr.includes('FAIL')) return `<span class="px-2.5 py-1 text-[11px] rounded-md bg-red-50 text-red-600 border border-red-100 flex items-center gap-1 w-fit"><i class="fa-solid fa-triangle-exclamation"></i> 失败</span>`;
+            const p = docProgressMap[docId] || 0;
+            return `<span class="px-2.5 py-1 text-[11px] rounded-md bg-blue-50 text-primary border border-blue-100 flex items-center gap-1 w-fit" data-doc-progress="${docId || ''}"><i class="fa-solid fa-cog fa-spin"></i> ${p}%</span>`;
+        }
+
+        function updateDocProgress(docId, progress) {
+            const clamped = Math.min(100, Math.max(0, progress));
+            const el = document.querySelector(`[data-doc-progress="${docId}"]`);
+            if (el) el.innerHTML = `<i class="fa-solid fa-cog fa-spin"></i> ${clamped}%`;
         }
 
         async function loadDocsTable(isSilent = false) {
             const tbody = document.getElementById('docsTableBody');
-            if (!isSilent) tbody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-gray-500"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i> 数据加载中...</td></tr>`;
+            if (!isSilent) tbody.innerHTML = `<tr><td colspan="4" class="text-center py-8 text-gray-400"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i> 数据加载中...</td></tr>`;
             try {
                 const [docsRes, statsRes] = await Promise.all([
                     fetch(`${API_BASE}/docs?page_size=100&_t=${new Date().getTime()}`, { headers: getHeaders() }),
@@ -609,106 +936,100 @@
                     document.getElementById('statChunks').innerText = statsJson.data.total_chunks;
                     document.getElementById('statQueries').innerText = statsJson.data.total_queries;
                 }
+
                 if (docsJson.code === 200 && docsJson.data.results) {
                     let newHtml = '';
                     const docs = docsJson.data.results;
-                    if (docs.length === 0) {
-                        newHtml = `<tr><td colspan="4" class="text-center py-6 text-gray-500">知识库中暂无文档</td></tr>`;
-                    } else {
-                        const publicDocs = docs.filter(d => d.is_public);
-                        const privateDocs = docs.filter(d => !d.is_public);
-                        const isAdmin = (localStorage.getItem('user_phone') === 'admin');
-
-                        const renderRow = (doc, showUploader = false) => {
+                    if (docs.length === 0) newHtml = `<tr><td colspan="4" class="text-center py-6 text-gray-400">知识库中暂无文档</td></tr>`;
+                    else {
+                        docs.forEach(doc => {
                             const dateStr = new Date(doc.created_at).toLocaleDateString();
-                            const uploaderBadge = showUploader ? `<span class="ml-2 px-2 py-0.5 text-[10px] bg-gray-700 text-gray-300 rounded border border-gray-600 align-middle"><i class="fa-solid fa-user text-gray-400 mr-1"></i>${doc.uploader_name}</span>` : '';
-                            const canEdit = (isAdmin && doc.is_public) || (!isAdmin && !doc.is_public);
-                            const editBtnHtml = canEdit ? `<button onclick="renameDoc('${doc.doc_id}', '${doc.title}')" class="text-gray-500 hover:text-blue-400 p-1 transition-colors mr-2" title="修改文件名"><i class="fa-solid fa-pen-to-square"></i></button>` : '';
-                            return `
-                                <tr class="hover:bg-gray-700/50 transition-colors">
-                                    <td class="px-4 py-3 font-medium truncate max-w-[200px]" title="${doc.title}">${doc.title} ${uploaderBadge}</td>
-                                    <td class="px-4 py-3">${getStatusHtml(doc.status)}</td>
+                            const canEdit = !doc.is_public;
+                            const safeTitle = escapeHtml(doc.title);
+
+                            newHtml += `
+                                <tr class="hover:bg-gray-50/50 transition-colors">
+                                    <td class="px-4 py-3 font-medium text-gray-700">
+                                        <div class="flex items-center gap-2">
+                                            <i class="fa-regular ${doc.is_public ? 'fa-building text-blue-400' : 'fa-file-lines text-gray-400'}"></i>
+                                            <span class="truncate max-w-[180px]" title="${safeTitle}">${safeTitle}</span>
+                                            ${doc.is_public ? '<span class="bg-blue-50 text-blue-500 px-2 py-0.5 rounded text-[10px] border border-blue-100 ml-2 whitespace-nowrap">系统公共</span>' : '<span class="bg-green-50 text-green-600 px-2 py-0.5 rounded text-[10px] border border-green-100 ml-2 whitespace-nowrap">我的私有</span>'}
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3">${getStatusHtml(doc.status, doc.doc_id)}</td>
                                     <td class="px-4 py-3 text-xs text-gray-400">${dateStr}</td>
-                                    <td class="px-4 py-3 text-center whitespace-nowrap">
-                                        ${editBtnHtml}
-                                        <button onclick="deleteDoc('${doc.doc_id}')" class="text-gray-500 hover:text-red-400 p-1 transition-colors" title="删除文档"><i class="fa-solid fa-trash-can"></i></button>
+                                    <td class="px-4 py-3 text-center">
+                                        ${canEdit ? `<button onclick="renameDoc('${doc.doc_id}', '${safeTitle}')" class="text-gray-400 hover:text-primary p-1 mr-1 transition-colors" title="重命名"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                                        ${canEdit ? `<button onclick="deleteDoc('${doc.doc_id}')" class="text-gray-400 hover:text-red-500 p-1 transition-colors" title="删除"><i class="fa-solid fa-trash-can"></i></button>` : '<span class="text-gray-300 text-xs">-</span>'}
                                     </td>
                                 </tr>`;
-                        };
-                        newHtml += `<tr class="bg-[#2a2b32]"><td colspan="4" class="px-4 py-2 text-xs font-bold text-gray-400 uppercase tracking-wider"><i class="fa-solid fa-globe text-blue-400 mr-1"></i> 公共知识库</td></tr>`;
-                        if (publicDocs.length > 0) publicDocs.forEach(d => newHtml += renderRow(d, false));
-                        else newHtml += `<tr><td colspan="4" class="text-center py-3 text-gray-500 text-xs">暂无</td></tr>`;
-
-                        newHtml += `<tr class="bg-[#2a2b32]"><td colspan="4" class="px-4 py-2 text-xs font-bold text-gray-400 uppercase tracking-wider mt-2">${isAdmin ? '<i class="fa-solid fa-users text-purple-400 mr-1"></i> 用户上传知识库' : '<i class="fa-solid fa-lock text-purple-400 mr-1"></i> 我的专属知识库'}</td></tr>`;
-                        if (privateDocs.length > 0) privateDocs.forEach(d => newHtml += renderRow(d, isAdmin));
-                        else newHtml += `<tr><td colspan="4" class="text-center py-3 text-gray-500 text-xs">暂无</td></tr>`;
+                        });
                     }
                     if (tbody.innerHTML !== newHtml) tbody.innerHTML = newHtml;
                 }
-            } catch (err) {}
+            } catch (err) {
+                console.error("加载知识库列表失败:", err);
+            }
         }
 
         async function deleteDoc(docId) {
-            if(!confirm("警告：删除文档将级联删除其对应的向量切片知识！确定继续吗？")) return;
+            if(!confirm("删除文档将同时清理其AI学习库，确定继续？")) return;
             try {
                 const res = await fetch(`${API_BASE}/docs/${docId}`, { method: 'DELETE', headers: getHeaders() });
-                if(res.status === 204 || res.status === 200) { loadDocsTable(); openAdminModal(); }
+                if(res.status === 204 || res.status === 200) { loadDocsTable(); }
+                else { alert("删除失败或无权限"); }
             } catch (err) {}
         }
 
         async function renameDoc(docId, oldTitle) {
-            const newTitle = prompt("请输入新的文档名称:", oldTitle);
-            if (newTitle === null || newTitle.trim() === "" || newTitle.trim() === oldTitle) return;
-            try {
-                const res = await fetch(`${API_BASE}/docs/${docId}`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ title: newTitle.trim() }) });
-                if ((await res.json()).code === 200) loadDocsTable();
-            } catch (err) {}
+            const newTitle = prompt("请输入新文件名:", oldTitle);
+            if (newTitle && newTitle.trim() !== oldTitle) {
+                try {
+                    await fetch(`${API_BASE}/docs/${docId}`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ title: newTitle.trim() }) });
+                    loadDocsTable();
+                } catch (err) {}
+            }
         }
 
-        function logout() {
-            localStorage.removeItem('legal_rag_token');
-            localStorage.removeItem('user_phone');
-            window.location.href = 'login.html';
+        async function adminUploadFile() {
+            const fileInput = document.getElementById('adminFileInput');
+            const typeSelect = document.getElementById('adminUploadDocType');
+            const file = fileInput.files[0];
+
+            if(!file) return alert("请先选择要上传的文件！");
+
+            const token = sessionStorage.getItem('legal_rag_token');
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('doc_type', typeSelect.value);
+
+            const btn = event.currentTarget;
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> 上传中...`;
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(`${API_BASE}/docs/upload`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+                const json = await res.json();
+
+                if(json.code === 200) {
+                    alert("上传成功，系统正在后台进行智能解析与特征入库！");
+                    fileInput.value = '';
+                    loadDocsTable(true);
+                } else {
+                    alert(json.message);
+                }
+            } catch(e) {
+                alert("网络异常，上传失败");
+            } finally {
+                btn.innerHTML = originalHTML;
+                btn.disabled = false;
+            }
         }
     </script>
-
-    <div id="adminModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50 transition-opacity">
-        <div class="bg-[#202123] w-full max-w-4xl rounded-xl shadow-2xl border border-gray-700 flex flex-col max-h-[85vh]">
-            <div class="flex justify-between items-center p-5 border-b border-gray-700">
-                <h2 class="text-lg font-bold text-gray-100"><i class="fa-solid fa-server text-purple-400 mr-2"></i> 系统与知识库管理</h2>
-                <button onclick="closeAdminModal()" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-            <div class="p-6 overflow-y-auto flex-1">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                    <div class="bg-[#343541] p-4 rounded-lg border border-gray-700 text-center">
-                        <div class="text-gray-400 text-xs mb-1">已接入文档总数</div>
-                        <div class="text-2xl font-bold text-blue-400" id="statDocs">-</div>
-                    </div>
-                    <div class="bg-[#343541] p-4 rounded-lg border border-gray-700 text-center">
-                        <div class="text-gray-400 text-xs mb-1">解析知识片段 (Chunks)</div>
-                        <div class="text-2xl font-bold text-emerald-400" id="statChunks">-</div>
-                    </div>
-                    <div class="bg-[#343541] p-4 rounded-lg border border-gray-700 text-center">
-                        <div class="text-gray-400 text-xs mb-1">累计问答交互</div>
-                        <div class="text-2xl font-bold text-purple-400" id="statQueries">-</div>
-                    </div>
-                </div>
-                <h3 class="text-sm font-semibold text-gray-300 mb-3">知识库文档列表</h3>
-                <div class="bg-[#343541] rounded-lg border border-gray-700 overflow-hidden overflow-x-auto">
-                    <table class="w-full text-left text-sm text-gray-300">
-                        <thead class="bg-[#40414F] text-xs uppercase text-gray-400 border-b border-gray-700">
-                            <tr>
-                                <th class="px-4 py-3">文档名称</th>
-                                <th class="px-4 py-3 w-24">状态</th>
-                                <th class="px-4 py-3 w-40">上传时间</th>
-                                <th class="px-4 py-3 w-20 text-center">操作</th>
-                            </tr>
-                        </thead>
-                        <tbody id="docsTableBody" class="divide-y divide-gray-700"></tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
 </body>
 </html>

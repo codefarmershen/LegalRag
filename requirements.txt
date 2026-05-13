@@ -17,3 +17,11 @@ flask-jwt-extended
 dashscope
 flask-socketio
 pdf2image
+eventlet
+gevent
+numpy
+opencv-python
+filelock
+flask-limiter
+python-docx
+markdown

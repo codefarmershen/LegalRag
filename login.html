@@ -2,46 +2,96 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>登录 - 智能法律助手</title>
+    <title>系统登录 - 智能法律助手</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 自定义主色调 */
+        .bg-primary { background-color: #5A67FF; }
+        .text-primary { color: #5A67FF; }
+        .border-primary { border-color: #5A67FF; }
+        .focus-ring-primary:focus { --tw-ring-color: #5A67FF; border-color: #5A67FF; }
+    </style>
 </head>
-<body class="bg-[#343541] flex items-center justify-center h-screen">
-    <div class="bg-[#40414F] p-8 rounded-xl shadow-2xl w-96 border border-gray-600">
-        <div class="text-center mb-8">
-            <div class="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i class="fas fa-scale-balanced text-white text-2xl"></i>
+<body class="bg-[#F3F5F9] flex items-center justify-center h-screen font-sans">
+
+    <div class="bg-white p-10 rounded-3xl shadow-[0_8px_30px_rgba(0,0,0,0.04)] w-[400px] border border-gray-100 relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-400 via-indigo-500 to-purple-500"></div>
+
+        <div class="text-center mb-10 mt-2">
+            <div class="w-16 h-16 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-sm border border-blue-100">
+                <i class="fa-solid fa-scale-balanced text-primary text-3xl"></i>
             </div>
-            <h1 class="text-white text-2xl font-bold">欢迎回来</h1>
-            <p class="text-gray-400 text-sm mt-2">使用手机号验证码快速登录</p>
+            <h1 class="text-gray-800 text-2xl font-bold tracking-wide">系统登录</h1>
+            <p class="text-gray-400 text-xs mt-2 font-medium">管理员初始账号: admin / 自定义密码</p>
         </div>
 
-        <div class="space-y-4">
-            <input type="text" id="phone" placeholder="手机号" class="w-full bg-[#343541] border border-gray-600 rounded-md p-3 text-white focus:outline-none focus:border-blue-500">
-            <div class="flex gap-2">
-                <input type="text" id="code" placeholder="验证码 (测试用: 123456)" class="flex-1 bg-[#343541] border border-gray-600 rounded-md p-3 text-white focus:outline-none">
+        <div class="space-y-5">
+            <div class="relative group">
+                <i class="fa-regular fa-user absolute left-4 top-3.5 text-gray-400 group-focus-within:text-primary transition-colors"></i>
+                <input type="text" id="username" placeholder="请输入账号" class="w-full bg-gray-50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-gray-700 text-sm focus:outline-none focus-ring-primary transition-all">
             </div>
-            <button onclick="handleLogin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-md transition duration-200 mt-4">登录 / 注册</button>
+
+            <div class="relative group">
+                <i class="fa-solid fa-lock absolute left-4 top-3.5 text-gray-400 group-focus-within:text-primary transition-colors"></i>
+                <input type="password" id="password" placeholder="请输入密码" class="w-full bg-gray-50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-gray-700 text-sm focus:outline-none focus-ring-primary transition-all" onkeydown="if(event.key === 'Enter') handleLogin()">
+            </div>
+
+            <button onclick="handleLogin()" id="loginBtn" class="w-full bg-primary hover:bg-[#4B56E6] text-white font-bold py-3.5 rounded-xl transition-all duration-200 mt-4 shadow-[0_4px_14px_rgba(90,103,255,0.3)] hover:shadow-[0_6px_20px_rgba(90,103,255,0.4)] hover:-translate-y-0.5 flex justify-center items-center gap-2">
+                登录系统 <i class="fa-solid fa-arrow-right text-sm opacity-80"></i>
+            </button>
+        </div>
+
+        <div class="mt-8 text-center text-xs text-gray-400">
+            未注册的账号在首次登录时将自动注册
         </div>
     </div>
 
     <script>
+
         async function handleLogin() {
-            const phone = document.getElementById('phone').value;
-            const code = document.getElementById('code').value;
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
 
-            const res = await fetch('http://127.0.0.1:5000/api/v1/auth/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone, code })
-            });
-            const json = await res.json();
+            if (!username || !password) {
+                return alert("请输入账号和密码！");
+            }
 
-            if (json.code === 200) {
-                localStorage.setItem('legal_rag_token', json.data.token);
-                localStorage.setItem('user_phone', json.data.phone);
-                window.location.href = 'index.html'; // 登录成功跳转
-            } else {
-                alert(json.message);
+            // 加载态 UI
+            const btn = document.getElementById('loginBtn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> 正在安全登录...';
+            btn.disabled = true;
+
+            try {
+                const res = await fetch('/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const json = await res.json();
+
+                if (json.code === 200) {
+                    // sessionStorage，确保多开窗口互不干扰
+                    sessionStorage.setItem('legal_rag_token', json.data.token);
+                    sessionStorage.setItem('user_phone', json.data.username);
+                    sessionStorage.setItem('user_id', json.data.user_id);
+
+                    // 智能路由：如果是超级管理员，直接带他去后台；如果是普通用户，去前台
+                    if (json.data.username === 'admin') {
+                        window.location.href = 'admin.html';
+                    } else {
+                        window.location.href = 'index.html';
+                    }
+                } else {
+                    alert(json.message);
+                }
+            } catch (e) {
+                alert("网络异常，无法连接到服务器");
+            } finally {
+                // 恢复按钮状态
+                btn.innerHTML = originalText;
+                btn.disabled = false;
             }
         }
     </script>

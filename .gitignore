@@ -2,9 +2,12 @@ __pycache__/
 .venv/
 venv/
 legal_rag_faiss_index/
+back_env
 .env
 *.pdf
 *.png
 *.md
 *.docx
 *.jpg
+logs/
+.idea/

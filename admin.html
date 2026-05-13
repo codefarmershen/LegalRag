@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>系统管理后台 - 智能法律助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <style>
+        .nav-active { background-color: #f3f4f6; color: #5A67FF; border-right: 4px solid #5A67FF; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body class="bg-[#F3F5F9] h-screen flex">
+
+    <div class="w-64 bg-white border-r border-gray-200 flex flex-col">
+        <div class="p-6 flex items-center gap-3 border-b border-gray-100">
+            <i class="fa-solid fa-gears text-2xl text-[#5A67FF]"></i>
+            <span class="font-bold text-lg text-gray-800">系统管理中心</span>
+        </div>
+        <nav class="flex-1 mt-4">
+            <a href="#" onclick="showTab('dashboard')" id="btn-dashboard" class="nav-item flex items-center px-6 py-4 text-gray-600 hover:bg-gray-50 transition-all nav-active">
+                <i class="fa-solid fa-chart-line mr-3"></i> 控制面板
+            </a>
+            <a href="#" onclick="showTab('vault')" id="btn-vault" class="nav-item flex items-center px-6 py-4 text-gray-600 hover:bg-gray-50 transition-all">
+                <i class="fa-solid fa-database mr-3"></i> 知识库管理
+            </a>
+            <a href="#" onclick="showTab('users')" id="btn-users" class="nav-item flex items-center px-6 py-4 text-gray-600 hover:bg-gray-50 transition-all">
+                <i class="fa-solid fa-users mr-3"></i> 用户中心
+            </a>
+            <a href="#" onclick="showTab('settings')" id="btn-settings" class="nav-item flex items-center px-6 py-4 text-gray-600 hover:bg-gray-50 transition-all">
+                <i class="fa-solid fa-sliders mr-3"></i> 系统配置
+            </a>
+        </nav>
+        <div class="p-4 border-t border-gray-100">
+            <button onclick="location.href='index.html'" class="w-full text-left px-4 py-2 text-sm text-gray-500 hover:text-primary">
+                <i class="fa-solid fa-arrow-left mr-2"></i> 返回前台
+            </button>
+        </div>
+    </div>
+
+    <main class="flex-1 overflow-y-auto p-8">
+
+        <section id="tab-dashboard" class="tab-content active">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">系统概览</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <div class="text-gray-400 text-xs uppercase mb-1">已加载文档</div>
+                    <div class="text-3xl font-bold text-blue-600" id="stat-docs">-</div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <div class="text-gray-400 text-xs uppercase mb-1">知识切片总量</div>
+                    <div class="text-3xl font-bold text-emerald-600" id="stat-chunks">-</div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <div class="text-gray-400 text-xs uppercase mb-1">累计 AI 问答</div>
+                    <div class="text-3xl font-bold text-purple-600" id="stat-queries">-</div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <div class="text-gray-400 text-xs uppercase mb-1">系统注册用户</div>
+                    <div class="text-3xl font-bold text-orange-600" id="stat-users">-</div>
+                </div>
+            </div>
+            <div class="bg-white p-8 rounded-xl shadow-sm border border-gray-100 h-96 flex items-center justify-center text-gray-300">
+                <div class="text-center">
+                    <i class="fa-solid fa-wave-square text-5xl mb-4"></i>
+                    <p>系统负载与调用流量监控 (Real-time Analytics)</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-vault" class="tab-content">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">所有法律资源</h2>
+                <div class="flex gap-3">
+                    <select id="docFilter" onchange="loadDocs()" class="bg-white border rounded-lg px-4 py-2 text-sm shadow-sm outline-none">
+                        <option value="ALL">全部库</option>
+                        <option value="LAW_REGULATION">⚖️ 法规库</option>
+                        <option value="CASE_STUDY">📚 案例库</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl border border-gray-200 mb-6 flex flex-col md:flex-row items-center gap-4">
+                <div class="flex items-center gap-2 bg-gray-50 p-2 rounded-lg border border-gray-200 w-full md:w-auto">
+                    <span class="text-xs font-bold text-gray-500 px-2">存入目标:</span>
+                    <select id="uploadType" class="bg-transparent text-sm focus:outline-none cursor-pointer">
+                        <option value="LAW_REGULATION">法律法规库</option>
+                        <option value="CASE_STUDY">裁判案例库</option>
+                    </select>
+                </div>
+                <input type="file" id="fileInput" class="flex-1 text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-primary hover:file:bg-blue-100 cursor-pointer">
+                <button onclick="handleUpload()" id="uploadBtn" class="bg-primary text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-600 transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> 开始入库
+                </button>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-gray-50 text-gray-500 border-b">
+                        <tr>
+                            <th class="px-6 py-4 font-semibold">文件名</th>
+                            <th class="px-6 py-4 font-semibold">所属类型</th>
+                            <th class="px-6 py-4 font-semibold">上传者</th> <th class="px-6 py-4 font-semibold">状态</th>
+                            <th class="px-6 py-4 font-semibold">上传时间</th>
+                            <th class="px-6 py-4 text-center">管理操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="docsTable" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="tab-users" class="tab-content">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">用户注册与权限监控</h2>
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-gray-50 text-gray-500 border-b">
+                        <tr>
+                            <th class="px-6 py-4 font-semibold">注册账号 (手机号)</th>
+                            <th class="px-6 py-4 font-semibold">状态</th>
+                            <th class="px-6 py-4 font-semibold">注册时间</th>
+                            <th class="px-6 py-4 text-center">账户操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTable" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="tab-settings" class="tab-content">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">AI 策略参数配置</h2>
+            <div class="bg-white p-8 rounded-xl border border-gray-200 max-w-2xl">
+                <div class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-2">默认 RAG 召回数量 (K 值)</label>
+                        <input type="range" min="3" max="15" value="5" class="w-full accent-primary">
+                        <div class="flex justify-between text-xs text-gray-400 mt-1"><span>3 (追求速度)</span><span>15 (追求准确)</span></div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-2">模型生成温度 (Temperature)</label>
+                        <input type="range" min="0" max="1" step="0.1" value="0.1" class="w-full accent-primary">
+                        <div class="flex justify-between text-xs text-gray-400 mt-1"><span>0.0 (严谨法条)</span><span>1.0 (开放联想)</span></div>
+                    </div>
+                    <hr>
+                    <button class="bg-primary text-white px-6 py-3 rounded-xl font-bold hover:shadow-lg transition-all w-full">应用并持久化全局配置</button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // 让请求跟随当前域名/IP走
+        const API_BASE = '/api/v1';
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+        }
+        function getHeaders() {
+            //  使用当前标签页的 sessionStorage
+            const token = sessionStorage.getItem('legal_rag_token');
+            return { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
+        }
+
+        // 核心：SPA 标签页切换
+        function showTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('nav-active'));
+            document.getElementById('btn-' + tabId).classList.add('nav-active');
+
+            if(tabId === 'dashboard') loadStats();
+            if(tabId === 'vault') loadDocs();
+            if(tabId === 'users') loadUsers();
+        }
+
+        async function loadStats() {
+            const res = await fetch(`${API_BASE}/admin/stats`, { headers: getHeaders() });
+            const json = await res.json();
+            if(json.code === 200) {
+                document.getElementById('stat-docs').innerText = json.data.total_documents;
+                document.getElementById('stat-chunks').innerText = json.data.total_chunks;
+                document.getElementById('stat-queries').innerText = json.data.total_queries;
+                document.getElementById('stat-users').innerText = json.data.total_users;
+            }
+        }
+
+        async function loadDocs() {
+            const tbody = document.getElementById('docsTable');
+            tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-gray-400">加载中...</td></tr>';
+
+            const res = await fetch(`${API_BASE}/docs?page_size=100`, { headers: getHeaders() });
+            const json = await res.json();
+
+            if(json.code === 200) {
+                let html = '';
+                json.data.results.forEach(doc => {
+                    const typeLabel = doc.doc_type === 'CASE_STUDY' ? '📚 案例库' : '⚖️ 法规库';
+                    const safeTitle = escapeHtml(doc.title);
+                    const safeUploader = escapeHtml(doc.uploader_name || '未知');
+                    const uploaderTag = doc.is_public
+                        ? '<span class="text-blue-600 font-medium">系统公共库</span>'
+                        : `<span class="text-gray-600">${safeUploader}</span>`;
+
+                    html += `
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-6 py-4 font-medium text-gray-700">${safeTitle}</td>
+                            <td class="px-6 py-4 text-xs text-gray-500">${typeLabel}</td>
+                            <td class="px-6 py-4 text-sm">${uploaderTag}</td> <td class="px-6 py-4 text-xs">${doc.status}</td>
+                            <td class="px-6 py-4 text-xs text-gray-400">${new Date(doc.created_at).toLocaleString()}</td>
+                            <td class="px-6 py-4 text-center flex justify-center gap-3">
+                                <button onclick="deleteDoc('${doc.doc_id}')" class="text-red-400 hover:text-red-600"><i class="fa-solid fa-trash-can"></i></button>
+                            </td>
+                        </tr>`;
+                });
+                tbody.innerHTML = html;
+            }
+        }
+
+        async function handleUpload() {
+            const file = document.getElementById('fileInput').files[0];
+            const type = document.getElementById('uploadType').value;
+            if(!file) return alert("选择文件");
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('doc_type', type);
+
+            const btn = document.getElementById('uploadBtn');
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 上传中';
+            btn.disabled = true;
+
+            // 从 sessionStorage 获取管理员 Token
+            const token = sessionStorage.getItem('legal_rag_token');
+
+            try {
+                const res = await fetch(`${API_BASE}/docs/upload`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }, // 传入正确的 Token
+                    body: formData
+                });
+
+                if(res.ok) {
+                    alert("入库任务已提交！");
+                    loadDocs();
+                } else {
+                    const json = await res.json();
+                    alert(json.message || "上传失败");
+                }
+            } catch(e) {
+                alert("网络异常，上传失败");
+            } finally {
+                btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> 开始入库';
+                btn.disabled = false;
+        }}
+
+        async function loadUsers() {
+            const res = await fetch(`${API_BASE}/admin/users`, { headers: getHeaders() });
+            const json = await res.json();
+            if(json.code === 200) {
+                let html = '';
+                json.data.forEach(u => {
+                    const safeUsername = escapeHtml(u.username);
+                    html += `
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-6 py-4 font-bold text-gray-700">${safeUsername}</td>
+                            <td class="px-6 py-4">
+                                <span class="${u.is_active ? 'text-green-500' : 'text-red-500'} font-medium">
+                                    ${u.is_active ? '活跃中' : '已停用'}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-xs text-gray-400">${u.created_at}</td>
+                            <td class="px-6 py-4 text-center">
+                                <button onclick="toggleUser('${u.id}')" class="text-xs px-3 py-1 border rounded hover:bg-gray-50 transition-all">
+                                    ${u.is_active ? '封禁该号' : '解除封禁'}
+                                </button>
+                            </td>
+                        </tr>`;
+                });
+                document.getElementById('usersTable').innerHTML = html;
+            }
+        }
+
+        async function toggleUser(uid) {
+            await fetch(`${API_BASE}/admin/users/${uid}/toggle`, { method: 'POST', headers: getHeaders() });
+            loadUsers();
+        }
+
+        async function deleteDoc(id) {
+            if(confirm("确定永久删除此文件及对应向量知识点吗？")) {
+                await fetch(`${API_BASE}/docs/${id}`, { method: 'DELETE', headers: getHeaders() });
+                loadDocs();
+            }
+        }
+
+        window.onload = () => {
+            // 从当前标签页会话中读取身份
+            const currentUser = sessionStorage.getItem('user_phone');
+            const token = sessionStorage.getItem('legal_rag_token');
+
+            if(!token || currentUser !== 'admin') {
+                alert("检测到身份异常或权限不足，请重新以管理员身份登录。");
+                location.href = 'login.html';
+                return;
+            }
+            loadStats();
+        };
+    </script>
+</body>
+</html>
